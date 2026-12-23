@@ -654,14 +654,16 @@ final class TitanRig {
         Vector3f rightUpper = torso.transformDirection(new Vector3f(0.05F, -0.35F, 0.94F));
         Vector3f rightPole = torso.transformPosition(new Vector3f(-2.9F, 3.6F, -2.4F));
         if (onHilt > 0) {
-            Vector3f hilt = this.swordMatrix.transformPosition(new Vector3f(HILT_HAND_AT));
+            Vector3f hilt = this.swordMatrix.transformPosition(new Vector3f(hiltHandAt()));
             float arc = (float) Math.sin(Math.PI * onHilt);
             rightWrist.lerp(hilt, onHilt).add(torso.transformDirection(new Vector3f(-1.0F * arc, 0.25F * arc, 1.27F * arc)));
-            rightTurn.slerp(this.swordMatrix.getNormalizedRotation(new Quaternionf()).mul(HILT_HAND), onHilt);
+            rightTurn.slerp(this.swordMatrix.getNormalizedRotation(new Quaternionf()).mul(hiltHand()), onHilt);
             rightPole.lerp(torso.transformPosition(new Vector3f(-5.7F, 4.5F, 4.5F)), onHilt);
             Vector3f from = torso.transformPosition(new Vector3f(-1.75F, 5.35F, -0.55F).lerp(new Vector3f(-1.9F, 4.4F, 0.9F), 1 - ext));
             rightForearm.lerp(new Vector3f(rightWrist).sub(from).normalize(), onHilt);
         }
+        this.rightArm.neutral = swordNeutralRight * ease(in.blade);
+        this.leftArm.neutral = -80 + swordNeutralLeft * ease(in.blade);
         if (seated) {
             this.rightArm.share = 0.75F * (1 - ease(onHilt * 2));
             this.rightArm.solve(rightWrist, rightTurn, rightForearm, rightUpper);
@@ -672,7 +674,7 @@ final class TitanRig {
         }
         if (in.blade > 0.01F || in.swordSeconds >= SwordMove.GRAB && in.swordSeconds <= SwordMove.STOWED) {
             // the sword is wherever the hand really is
-            Matrix4f held = new Matrix4f().translationRotate(HILT_HAND_AT, HILT_HAND).invert();
+            Matrix4f held = new Matrix4f().translationRotate(hiltHandAt(), hiltHand()).invert();
             float firm = in.blade > 0.01F ? ease(in.blade)
                     : Math.min(ease((in.swordSeconds - SwordMove.GRAB) / 0.05F), ease((SwordMove.STOWED - in.swordSeconds) / 0.12F));
             Matrix4f inHand = new Matrix4f().translationRotate(this.at(this.rightWrist), this.rotationOf(this.rightWrist)).mul(held);
@@ -700,8 +702,8 @@ final class TitanRig {
         }
         // sword mode: both hands on the hilt
         float two = ease(in.blade) * (1 - ease(in.vortex));
-        Vector3f hiltLeft = this.swordMatrix.transformPosition(new Vector3f(HILT_LEFT_AT));
-        Quaternionf hiltLeftTurn = this.swordMatrix.getNormalizedRotation(new Quaternionf()).mul(HILT_LEFT);
+        Vector3f hiltLeft = this.swordMatrix.transformPosition(new Vector3f(hiltLeftAt()));
+        Quaternionf hiltLeftTurn = this.swordMatrix.getNormalizedRotation(new Quaternionf()).mul(hiltLeft());
         if (two > 0) {
             hand.lerp(hiltLeft, two);
         }
@@ -782,20 +784,36 @@ final class TitanRig {
     }
 
     private static final SwordHand[] RIGHTS = {
-            new SwordHand(-0.113F, -0.400F, -0.543F, -0.4362F, -0.5317F, -0.5604F, 0.4615F, 78, 70, 0, 80, 76, 0, 80, 72, 0, 2, 0, 46),
-            new SwordHand(-0.570F, -0.293F, -0.079F, 0.7008F, 0.1069F, -0.0964F, 0.6986F, 74, 64, 0, 80, 66, 0, 80, 66, 0, 8, 0, 0),
-            new SwordHand(-0.561F, -0.268F, 0.136F, -0.7015F, -0.0532F, -0.0762F, 0.7066F, 78, 54, 0, 80, 64, 0, 80, 64, 0, 10, 0, 46)};
+            // forearms run straight at the handle from the pilot's side; the fists close round it
+            new SwordHand(-0.022F, 0.488F, -0.584F, -0.4042F, -0.6292F, -0.5429F, 0.3820F, 28, 88, 76, 80, 60, 0, 80, 70, 0, 18, 0, 46),
+            new SwordHand(0.036F, 0.483F, -0.568F, 0.5942F, -0.4418F, 0.3733F, 0.5590F, 40, 100, 76, 80, 70, 0, 80, 68, 0, 18, 0, 46)};
     private static final SwordHand[] LEFTS = {
-            new SwordHand(0.176F, -0.769F, -0.514F, -0.5160F, -0.5062F, -0.4291F, 0.5417F, 80, 70, 54, 74, 48, 76, 80, 42, 74, 4, 0, 0),
-            new SwordHand(-0.571F, -0.576F, -0.081F, -0.6009F, 0.1612F, 0.1445F, 0.7694F, 80, 54, 48, 80, 54, 0, 80, 38, 0, 2, 0, 0),
-            new SwordHand(0.588F, -0.642F, 0.062F, 0.1285F, 0.7656F, 0.6127F, -0.1480F, 76, 60, 2, 80, 46, 0, 76, 44, 0, 4, 0, 0)};
-    private static final int GRIP = Integer.getInteger("titans.grip", 1);
-    static final Vector3f HILT_HAND_AT = RIGHTS[GRIP].at;
-    static final Quaternionf HILT_HAND = RIGHTS[GRIP].turn;
+            new SwordHand(-0.015F, 0.189F, -0.584F, 0.3888F, -0.5758F, 0.5892F, 0.4123F, 64, 82, 56, 80, 70, 66, 80, 62, 66, 18, 0, 46),
+            new SwordHand(0.008F, 0.199F, -0.581F, -0.6091F, -0.4295F, -0.3612F, 0.5604F, 34, 100, 34, 80, 70, 66, 80, 70, 42, 18, 0, 46)};
+    private static final int GRIP = Integer.getInteger("titans.grip", 0);
+    /** The handle is almost round, so a fist closes on it from any side: how far each is turned about it, degrees. */
+    /** How far the arms' resting twist is turned in sword mode, so the forearms stay clear of their limits through a cut. */
+    static float swordNeutralRight = Float.parseFloat(System.getProperty("titans.nR", "110")), swordNeutralLeft = Float.parseFloat(System.getProperty("titans.nL", "120"));
+    static float rollRight = Float.parseFloat(System.getProperty("titans.rollR", "80")), rollLeft = Float.parseFloat(System.getProperty("titans.rollL", "320"));
+    static final Vector3f HILT_HAND_AT0 = RIGHTS[GRIP].at;
+    static final Quaternionf HILT_HAND0 = RIGHTS[GRIP].turn;
     static final float[] HILT_FINGERS = RIGHTS[GRIP].curls;
-    static final Vector3f HILT_LEFT_AT = LEFTS[GRIP].at;
-    static final Quaternionf HILT_LEFT = LEFTS[GRIP].turn;
+    static final Vector3f HILT_LEFT_AT0 = LEFTS[GRIP].at;
+    static final Quaternionf HILT_LEFT0 = LEFTS[GRIP].turn;
     static final float[] HILT_LEFT_FINGERS = LEFTS[GRIP].curls;
+
+    private static Vector3f rolled(Vector3f at, float degrees) {
+        return new Quaternionf().rotationY(degrees * RAD).transform(new Vector3f(at));
+    }
+
+    private static Quaternionf rolled(Quaternionf turn, float degrees) {
+        return new Quaternionf().rotationY(degrees * RAD).mul(turn);
+    }
+
+    static Vector3f hiltHandAt() { return rolled(HILT_HAND_AT0, rollRight); }
+    static Quaternionf hiltHand() { return rolled(HILT_HAND0, rollRight); }
+    static Vector3f hiltLeftAt() { return rolled(HILT_LEFT_AT0, rollLeft); }
+    static Quaternionf hiltLeft() { return rolled(HILT_LEFT0, rollLeft); }
     static final Vector3f RIGHT_HAND_AT = new Vector3f(-0.399F, 0.217F, -0.430F);
     static final Quaternionf RIGHT_HAND = new Quaternionf(-0.3703F, -0.4060F, -0.4908F, 0.6762F).normalize();
 

@@ -185,6 +185,12 @@ Tests: 18 unit tests, 11 game tests. `-Pautotest=<label>` labels: `free*` gaits 
   through four kinds (right-to-left down, left-to-right rising, right-to-left flat, left-to-right down); `strokeCount` is synced.
   The gun is slung out of sight in sword mode. **No shooting while sprinting** (client does not send the trigger; server checks the
   pilot's sprint+forward input).
+- **Sword mode, third pass (all tuned offline, no game boot)**: the hands are choked up under the blade root (hilt is 1.5 m long, blade root
+  at y 0.7), fists rolled about the handle so the wrists stay easy. `RigPreview` modes: `armreach`, `bladecheck` (blade drift, hand-off-hilt,
+  wrist bend, forearm twist, fastest joint, for guard, block and all four cuts, cockpit and outside), `rollscan`, `neutralscan`, `tunecut`
+  (hill-climbs the cut tables in `SwordMove.TABLES` against wrist bend, hand-off-hilt, edge-leads and twist), `-Donly=twohand` (grip fit).
+  The guard uses edges to the front so the forearms run straight at the handle; the block keeps the same grip. A unit test proves idle,
+  cut and the next idle are one continuous pose.
 - **26.4.1**: builds and passes against NeoForge 26.4.1.5-beta (`HudLayer` events and `DependentDeferredRegister` renamed).
 - **XO-16 belt**: the rounds ride a path (drum -> sprocket -> receiver) and each shot advances them one round; only the two sprocket discs
   turn (`tools/convert_xo16.py` moves them onto `def_c_base`). The feed arm used to be spun like a wheel.

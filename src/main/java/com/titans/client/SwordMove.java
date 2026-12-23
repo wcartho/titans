@@ -30,6 +30,8 @@ final class SwordMove {
     static final float B_END = 0.78F;
     /** Where on the hilt the hand closes, in sword space. */
     static final Vector3f HILT = new Vector3f(0, -0.52F, 0);
+    /** In sword mode both hands are choked up under the blade: the grip is the middle of the two fists. */
+    static final Vector3f GRIP = new Vector3f(0, 0.33F, 0);
     /** On the clamp of the right missile arm: the authored placement of the .blend. */
     static final Matrix4f STOW = new Matrix4f().translationRotate(new Vector3f(-1.26F, 7.28F, -0.995F),
             new Quaternionf(-0.0493F, -0.0005F, 0.9987F, 0.0101F).normalize());
@@ -66,10 +68,16 @@ final class SwordMove {
     };
 
     /** The blade held level: {@code sweep} 0 is straight out to the right, 90 ahead, 180 to the left; it leads with the edge. */
-    private static Key cut(float time, float x, float y, float z, float sweep, float rise) {
+    private static Key cut(float time, float x, float y, float z, float sweep, float rise, float roll) {
         double a = Math.toRadians(sweep), r = Math.toRadians(rise);
-        return key(time, x, y, z, (float) (-Math.cos(a) * Math.cos(r)), (float) Math.sin(r), (float) (Math.sin(a) * Math.cos(r)),
+        Key k = key(time, x, y, z, (float) (-Math.cos(a) * Math.cos(r)), (float) Math.sin(r), (float) (Math.sin(a) * Math.cos(r)),
                 (float) Math.sin(a), 0, (float) Math.cos(a));
+        k.turn.rotateY((float) Math.toRadians(roll));
+        return k;
+    }
+
+    private static Key cut(float time, float x, float y, float z, float sweep, float rise) {
+        return cut(time, x, y, z, sweep, rise, 0);
     }
 
     /**
@@ -77,52 +85,75 @@ final class SwordMove {
      * block, with the broad face of the blade to the enemy.
      */
     private static final Key[][] STANCE = {
-            // low ready: the hilt at the waist, the blade standing up and out ahead, edges up and down
-            {key(0, -0.42F, 4.80F, 1.55F, 0.10F, 0.80F, 0.60F, 0.0F, 0.60F, -0.80F), key(0, -0.55F, 5.10F, 1.60F, 0.35F, 0.90F, 0.25F, 0.0F, 0.27F, -0.96F)},
-            {key(0, -0.38F, 5.15F, 2.15F, 0.10F, 0.80F, 0.60F, 0.0F, 0.60F, -0.80F), key(0, -0.50F, 5.40F, 2.20F, 0.35F, 0.90F, 0.25F, 0.0F, 0.27F, -0.96F)}};
-    /** The raised blade stands in front of the chest, tilted off the vertical, its broad face to the enemy. */
-    private static final Key[] BLOCK = {key(0, -0.30F, 5.05F, 1.90F, 0.40F, 0.88F, 0.25F, 0.90F, -0.40F, 0.0F),
-            key(0, -0.28F, 5.45F, 2.35F, 0.40F, 0.88F, 0.25F, 0.90F, -0.40F, 0.0F)};
+            // low ready, hands at the chest where both arms reach comfortably, the blade standing up and out ahead, an edge to the front
+            {key(0, 0.00F, 5.35F, 1.30F, 0.10F, 0.80F, 0.60F, 0.0F, -0.60F, 0.80F), key(0, -0.10F, 5.65F, 1.35F, 0.35F, 0.90F, 0.25F, 0.0F, -0.27F, 0.96F)},
+            {key(0, 0.00F, 5.45F, 2.05F, 0.10F, 0.80F, 0.60F, 0.0F, -0.60F, 0.80F), key(0, -0.10F, 5.75F, 2.10F, 0.35F, 0.90F, 0.25F, 0.0F, -0.27F, 0.96F)}};
+    /** The blade stands up in front of the chest, a little across the body, with the same grip as the guard so the wrists do not turn. */
+    private static final Key[] BLOCK = {key(0, 0.05F, 5.75F, 1.45F, 0.30F, 0.93F, 0.20F, 0.0F, -0.21F, 0.98F),
+            key(0, 0.05F, 5.85F, 2.20F, 0.30F, 0.93F, 0.20F, 0.0F, -0.21F, 0.98F)};
 
     /** Four kinds of cut, round and round: right to left across and down, left to right rising, right to left flat, left to right down. */
     private static final Key[][][] HEAVY = new Key[4][2][];
 
-    /** Positions are for a cut from the right: time, hilt x, y, z, sweep, rise. */
-    private static final float[][] CUT_OUT = {
-            {0.08F, -1.25F, 6.30F, 0.95F, -35, 22}, {B_SWING, -1.30F, 6.20F, 0.85F, -42, 25}, {0.17F, -1.00F, 5.95F, 1.40F, 5, 10},
-            {B_STRIKE, -0.55F, 5.70F, 1.95F, 74, 3}, {0.23F, 0.00F, 5.55F, 2.00F, 134, 0}, {B_SWUNG, 0.45F, 5.50F, 1.85F, 170, -3},
-            {B_HOLD, 0.55F, 5.48F, 1.80F, 176, -4}, {0.54F, 0.10F, 5.50F, 1.90F, 118, 12}};
-    private static final float[][] CUT_SEAT = {
-            {0.08F, -1.10F, 5.90F, 1.90F, -22, 14}, {B_SWING, -1.15F, 5.85F, 1.85F, -27, 16}, {0.17F, -0.80F, 5.62F, 2.40F, 15, 7},
-            {B_STRIKE, -0.25F, 5.50F, 2.90F, 56, 4}, {0.23F, 0.35F, 5.45F, 2.90F, 116, 2}, {B_SWUNG, 0.70F, 5.42F, 2.70F, 165, 0},
-            {B_HOLD, 0.75F, 5.40F, 2.60F, 180, 0}, {0.54F, 0.20F, 5.45F, 2.45F, 120, 10}};
+    /**
+     * The cuts: one table for each direction, in the cockpit and outside. Rows are time, hilt x, y, z, the blade's yaw as seen from above
+     * with the torso's own twist included (0 right, 90 ahead, 180 left), its rise, and its roll about its own length. The numbers were
+     * tuned offline (RigPreview {@code tunecut}) until both wrists stay comfortable and both hands stay on the hilt all the way through.
+     */
+    static float[][][] TABLES = new float[4][][];
 
     static {
+        TABLES[0] = new float[][] {{0.08F, -0.50F, 6.01F, 0.79F, -35F, 24F, 46F}, {0.14F, -0.54F, 5.96F, 0.78F, -44F, 27F, 27F}, {0.17F, -0.41F, 5.73F, 1.07F, -10F, 35F, 6F}, {0.20F, -0.23F, 5.41F, 1.40F, 95F, 21F, -48F}, {0.23F, 0.12F, 5.33F, 1.47F, 137F, 21F, -67F}, {0.26F, 0.38F, 5.30F, 1.34F, 161F, 18F, -73F}, {0.34F, 0.37F, 5.40F, 1.23F, 172F, 7F, -87F}, {0.54F, 0.10F, 5.39F, 1.28F, 120F, 33F, -62F}};
+        TABLES[1] = new float[][] {{0.08F, -0.43F, 5.94F, 1.55F, -21F, 38F, 30F}, {0.14F, -0.50F, 6.15F, 1.50F, -39F, 17F, 59F}, {0.17F, -0.33F, 5.84F, 1.81F, 6F, 19F, -27F}, {0.20F, -0.06F, 5.64F, 2.11F, 73F, 20F, -13F}, {0.23F, 0.26F, 5.52F, 2.21F, 137F, 6F, -42F}, {0.26F, 0.47F, 5.47F, 2.12F, 162F, -5F, -57F}, {0.34F, 0.55F, 5.47F, 2.06F, 179F, 3F, -59F}, {0.54F, 0.24F, 5.53F, 2.06F, 118F, 23F, -58F}};
+        TABLES[2] = new float[][] {{0.08F, 0.34F, 6.02F, 0.75F, 191F, 38F, -81F}, {0.14F, 0.55F, 5.97F, 0.85F, 200F, 22F, -75F}, {0.17F, 0.38F, 5.62F, 1.14F, 155F, 11F, -91F}, {0.20F, 0.04F, 5.52F, 1.33F, 103F, 38F, -55F}, {0.23F, -0.19F, 5.39F, 1.45F, 64F, -16F, -86F}, {0.26F, -0.47F, 5.40F, 1.35F, 22F, 12F, -36F}, {0.34F, -0.58F, 5.31F, 1.31F, 10F, 10F, -56F}, {0.54F, -0.27F, 5.38F, 1.31F, 65F, 23F, -62F}};
+        TABLES[3] = new float[][] {{0.08F, 0.51F, 6.02F, 1.55F, 173F, 27F, -69F}, {0.14F, 0.49F, 6.00F, 1.56F, 185F, 13F, -60F}, {0.17F, 0.35F, 5.82F, 1.77F, 182F, -16F, -60F}, {0.20F, 0.06F, 5.73F, 2.11F, 95F, 5F, -33F}, {0.23F, -0.25F, 5.53F, 2.19F, 58F, 1F, -66F}, {0.26F, -0.48F, 5.48F, 2.09F, 19F, 16F, -24F}, {0.34F, -0.55F, 5.45F, 2.05F, 5F, 1F, -51F}, {0.54F, -0.26F, 5.51F, 2.05F, 62F, 14F, -52F}};
+        rebuild();
+    }
+
+    static void rebuild() {
         for (int kind = 0; kind < 4; kind++) {
             for (int seat = 0; seat < 2; seat++) {
                 HEAVY[kind][seat] = build(kind, seat == 1);
             }
         }
+        fixSigns();
+    }
+
+    private static float[][] shifted(float[][] table, float x, float y, float z) {
+        float[][] out = new float[table.length][];
+        for (int i = 0; i < table.length; i++) {
+            out[i] = table[i].clone();
+            out[i][1] += x;
+            out[i][2] += y;
+            out[i][3] += z;
+        }
+        return out;
+    }
+
+    private static float[][] mirrored(float[][] table) {
+        float[][] out = new float[table.length][];
+        for (int i = 0; i < table.length; i++) {
+            out[i] = table[i].clone();
+            out[i][1] = -out[i][1];
+            out[i][4] = 180 - out[i][4];
+            out[i][6] = -out[i][6];
+        }
+        return out;
     }
 
     private static Key[] build(int kind, boolean seated) {
-        boolean fromRight = kind % 2 == 0;
         // how the cut falls or climbs on the way: height gained or lost, and the lean of the blade
         float[] rise = {0.55F, -0.5F, 0, 0.45F};
         float[] lean = {14, -12, 0, 12};
-        float[][] table = seated ? CUT_SEAT : CUT_OUT;
+        float[][] table = TABLES[(kind % 2) * 2 + (seated ? 1 : 0)];
         Key[] keys = new Key[table.length + 2];
         keys[0] = at(STANCE[seated ? 1 : 0][kind % 2], 0);
         for (int i = 0; i < table.length; i++) {
             float[] r = table[i];
             float u = (r[0] - table[0][0]) / (table[table.length - 1][0] - table[0][0]);
-            float x = r[1], sweep = r[4];
-            if (!fromRight) {
-                x = -0.70F - x; // mirrored about the middle of the stance
-                sweep = 180 - sweep;
-            }
             float shift = rise[kind] * (1 - 2 * Math.min(1, u * 1.25F)), tilt = lean[kind] * (1 - 2 * Math.min(1, u * 1.25F));
-            keys[i + 1] = cut(r[0], x, r[2] + shift, r[3], sweep, r[5] + tilt);
+            // the torso carries part of the swing
+            keys[i + 1] = cut(r[0], r[1], r[2] + shift, r[3], r[4] - heavyTwist(r[0], kind + 1), r[5] + tilt, r[6]);
         }
         keys[keys.length - 1] = at(STANCE[seated ? 1 : 0][(kind + 1) % 2], B_END);
         return keys;
@@ -148,7 +179,7 @@ final class SwordMove {
         return new Key(time, new Vector3f(x, y, z), new Quaternionf().setFromNormalized(new Matrix3f(new Vector3f(blade).cross(edge), blade, edge)));
     }
 
-    static {
+    private static void fixSigns() {
         java.util.List<Key[]> all = new java.util.ArrayList<>(java.util.List.of(KEYS, SEAT));
         for (Key[][] kind : HEAVY) {
             all.addAll(java.util.List.of(kind));
@@ -176,7 +207,7 @@ final class SwordMove {
             // the breathing fades out into the cut and back in at the end of it, so nothing steps
             float time = Math.min(t, B_END);
             float calm = Math.max(0, 1 - time / 0.10F) + Math.max(0, (time - (B_END - 0.22F)) / 0.22F);
-            Matrix4f cut = along(heavy(count, seated), time);
+            Matrix4f cut = along(heavy(count, seated), time, GRIP);
             Matrix4f block = place(new Key(0, new Vector3f(b.hilt), new Quaternionf(b.turn)));
             base = g > 0.001F ? blend(cut, block, g) : cut;
             base.translateLocal(breath.mul(Math.min(1, calm)));
@@ -188,7 +219,7 @@ final class SwordMove {
     }
 
     private static Matrix4f place(Key k) {
-        return new Matrix4f().translationRotate(k.hilt, k.turn).translate(-HILT.x, -HILT.y, -HILT.z);
+        return new Matrix4f().translationRotate(k.hilt, k.turn).translate(-GRIP.x, -GRIP.y, -GRIP.z);
     }
 
     private static Matrix4f blend(Matrix4f a, Matrix4f b, float f) {
@@ -205,6 +236,10 @@ final class SwordMove {
     }
 
     private static Matrix4f along(Key[] keys, float t) {
+        return along(keys, t, HILT);
+    }
+
+    private static Matrix4f along(Key[] keys, float t, Vector3f pivot) {
         int i = 0;
         while (i < keys.length - 2 && t > keys[i + 1].time) {
             i++;
@@ -222,7 +257,7 @@ final class SwordMove {
             q[k] = part(a, k) * h0 + part(b, k) * h2 + (part(b, k) - part(before, k)) * h1 * ma + (part(after, k) - part(a, k)) * h3 * mb;
         }
         Quaternionf turn = new Quaternionf(q[0], q[1], q[2], q[3]).normalize();
-        return new Matrix4f().translationRotate(hilt, turn).translate(-HILT.x, -HILT.y, -HILT.z);
+        return new Matrix4f().translationRotate(hilt, turn).translate(-pivot.x, -pivot.y, -pivot.z);
     }
 
     private static float part(Key k, int i) {
@@ -266,7 +301,7 @@ final class SwordMove {
         }
         float wind = Xo16Rig.ease(t / B_SWING) * (1 - Xo16Rig.ease((t - B_SWING) / (B_SWUNG - B_SWING)));
         float through = Xo16Rig.ease((t - B_SWING) / (B_SWUNG - B_SWING)) * (1 - Xo16Rig.ease((t - B_HOLD) / (B_END - B_HOLD)));
-        return (Math.floorMod(count - 1, 2) == 0 ? 1 : -1) * (-38 * wind + 46 * through);
+        return (Math.floorMod(count - 1, 2) == 0 ? 1 : -1) * (-52 * wind + 60 * through);
     }
 
     static float heavyBow(float t) {
