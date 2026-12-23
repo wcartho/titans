@@ -100,8 +100,11 @@ public final class TitanConfig {
             .comment("Whether XO-16 rounds wear soft blocks down until they break (also needs the mobGriefing game rule)")
             .define("gunBreaksBlocks", true);
     public static final ModConfigSpec.BooleanValue MISSILES_BREAK_BLOCKS = B
-            .comment("Whether missiles destroy blocks")
-            .define("missilesBreakBlocks", false);
+            .comment("Whether missile and reactor explosions destroy blocks")
+            .define("missilesBreakBlocks", true);
+    public static final ModConfigSpec.BooleanValue TITANFALL_BREAKS_BLOCKS = B
+            .comment("Whether a Titan dropping from orbit blasts a crater and flattens what is soft around it, and whether footsteps crush plants (also needs the mobGriefing game rule)")
+            .define("titanfallBreaksBlocks", true);
 
     public static final ModConfigSpec.DoubleValue STOMP_DAMAGE = B
             .comment("Damage of a footstep to whatever is under it")

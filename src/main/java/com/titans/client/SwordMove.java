@@ -155,10 +155,10 @@ final class SwordMove {
     static float[][][] TABLES = new float[4][][];
 
     static {
-        TABLES[0] = new float[][] {{0.08F, -0.36F, 5.80F, 1.17F, 37F, 49F, -38F}, {0.16F, -0.64F, 6.26F, 0.82F, -60F, 52F, 1F}, {0.20F, -0.52F, 6.02F, 1.04F, -18F, 54F, -9F}, {0.24F, -0.28F, 5.37F, 1.54F, 103F, 25F, -57F}, {0.28F, 0.31F, 5.30F, 1.44F, 123F, 44F, -37F}, {0.32F, -0.01F, 5.30F, 1.55F, 171F, 27F, -64F}, {0.42F, 0.30F, 5.30F, 1.28F, 172F, 35F, -63F}, {0.60F, 0.18F, 5.32F, 1.25F, 136F, 46F, -64F}};
-        TABLES[1] = new float[][] {{0.08F, -0.91F, 5.89F, 1.60F, 39F, 37F, -51F}, {0.16F, -2.25F, 6.27F, 1.07F, -72F, 69F, -45F}, {0.20F, -1.43F, 6.26F, 1.21F, -30F, 59F, -4F}, {0.24F, -0.34F, 5.37F, 2.13F, 101F, 24F, -55F}, {0.28F, 1.32F, 5.30F, 1.89F, 122F, 23F, -25F}, {0.32F, 2.42F, 5.30F, 1.19F, 181F, 12F, -8F}, {0.42F, 2.55F, 5.30F, 0.91F, 191F, 13F, -24F}, {0.60F, 0.96F, 5.31F, 1.58F, 144F, 30F, -64F}};
-        TABLES[2] = new float[][] {{0.08F, 0.38F, 5.79F, 1.12F, 131F, 88F, -38F}, {0.16F, 0.45F, 6.24F, 0.91F, 173F, 71F, -66F}, {0.20F, -0.06F, 6.02F, 0.99F, 140F, 102F, -75F}, {0.24F, 0.23F, 5.38F, 1.41F, 82F, 33F, -87F}, {0.28F, -0.21F, 5.30F, 1.68F, 44F, 6F, -71F}, {0.32F, -0.42F, 5.30F, 1.34F, 14F, 5F, -48F}, {0.42F, -0.45F, 5.31F, 1.28F, -12F, 16F, -80F}, {0.60F, -0.33F, 5.34F, 1.27F, 39F, 35F, -63F}};
-        TABLES[3] = new float[][] {{0.08F, 0.92F, 5.89F, 1.55F, 139F, 46F, -90F}, {0.16F, 1.41F, 6.06F, 1.34F, 200F, 78F, -55F}, {0.20F, 1.07F, 6.31F, 0.96F, 152F, 77F, -97F}, {0.24F, 0.34F, 5.55F, 1.69F, 80F, 39F, -110F}, {0.28F, -0.84F, 5.30F, 1.73F, 45F, 28F, -97F}, {0.32F, -1.03F, 5.40F, 1.56F, 6F, 26F, -80F}, {0.42F, -1.83F, 5.46F, 1.45F, -21F, 18F, -88F}, {0.60F, -0.98F, 5.34F, 1.62F, 37F, 30F, -79F}};
+        TABLES[0] = new float[][] {{0.08F, -0.39F, 5.78F, 1.20F, 36F, 49F, -35F}, {0.16F, -0.66F, 6.35F, 0.76F, -66F, 54F, 6F}, {0.20F, -0.52F, 6.00F, 1.06F, -14F, 54F, -20F}, {0.24F, -0.50F, 5.46F, 1.44F, 101F, 36F, -50F}, {0.28F, 0.36F, 5.30F, 1.62F, 143F, 32F, -79F}, {0.32F, 0.00F, 5.32F, 1.54F, 173F, 32F, -70F}, {0.42F, 0.29F, 5.31F, 1.28F, 172F, 35F, -107F}, {0.60F, 0.18F, 5.32F, 1.25F, 136F, 47F, -116F}};
+        TABLES[1] = new float[][] {{0.08F, -0.99F, 5.59F, 1.51F, 55F, 56F, -104F}, {0.16F, -1.71F, 5.89F, 1.33F, 5F, 82F, -93F}, {0.20F, -1.55F, 5.68F, 1.77F, 21F, 70F, -66F}, {0.24F, -0.33F, 5.44F, 1.61F, 73F, 48F, -27F}, {0.28F, 1.05F, 5.30F, 1.65F, 128F, 42F, 3F}, {0.32F, 2.53F, 5.30F, 1.39F, 181F, 42F, -2F}, {0.42F, 2.50F, 5.40F, 1.12F, 161F, 40F, 2F}, {0.60F, 0.99F, 5.31F, 1.58F, 125F, 33F, -40F}};
+        TABLES[2] = new float[][] {{0.08F, 0.39F, 5.79F, 1.12F, 131F, 87F, -93F}, {0.16F, 0.09F, 6.19F, 0.82F, 171F, 87F, -68F}, {0.20F, 0.05F, 6.07F, 1.31F, 143F, 91F, -90F}, {0.24F, 0.14F, 5.36F, 1.38F, 86F, 30F, -88F}, {0.28F, -0.21F, 5.36F, 1.49F, 40F, 14F, -93F}, {0.32F, -0.43F, 5.37F, 1.41F, 17F, 11F, -122F}, {0.42F, -0.33F, 5.30F, 1.31F, 7F, 8F, -121F}, {0.60F, -0.33F, 5.34F, 1.28F, 39F, 35F, -103F}};
+        TABLES[3] = new float[][] {{0.08F, 1.05F, 5.57F, 1.52F, 126F, 54F, -57F}, {0.16F, 1.38F, 5.59F, 0.95F, 152F, 80F, -46F}, {0.20F, 1.18F, 5.50F, 1.56F, 123F, 90F, -87F}, {0.24F, 0.08F, 5.39F, 1.55F, 72F, 46F, -120F}, {0.28F, -1.03F, 5.33F, 1.70F, 39F, 42F, -113F}, {0.32F, -1.38F, 5.39F, 1.66F, 19F, 40F, -130F}, {0.42F, -1.26F, 5.33F, 1.59F, 5F, 33F, -124F}, {0.60F, -0.98F, 5.31F, 1.56F, 44F, 32F, -110F}};
         rebuild();
     }
 
@@ -282,7 +282,10 @@ final class SwordMove {
             Key held = new Key(0, new Vector3f(a.hilt).lerp(b.hilt, g).add(breath.mul(1 - g)), new Quaternionf(a.turn).slerp(b.turn, g));
             base = place(held);
         }
-        return blend(new Matrix4f(STOW), base, Xo16Rig.ease(blade));
+        // The cutting edge of the model is its straight thin side, the -Z of the sword, and the serrated back is +Z: all the keys above give
+        // the direction the edge must face as +Z, so in the hand the sword is turned half a turn about its length. The hands turn with it.
+        float e = Xo16Rig.ease(blade);
+        return blend(new Matrix4f(STOW), base, e).rotateY((float) Math.PI * e);
     }
 
     private static Matrix4f place(Key k) {

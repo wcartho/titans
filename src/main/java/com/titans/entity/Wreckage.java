@@ -119,6 +119,53 @@ final class Wreckage {
         level.destroyBlockProgress(this.titan.getId(), pos, (int) (taken / need * 10));
     }
 
+    /** A Titan arrives from orbit: a ring crater around its feet, and everything soft within the blast goes. */
+    void slam(ServerLevel level, double radius) {
+        if (!TitanEntity.cfg(TitanConfig.TITANFALL_BREAKS_BLOCKS) || !griefing(level)) {
+            return;
+        }
+        BlockPos centre = this.titan.blockPosition();
+        int r = (int) Math.ceil(radius), broken = 0;
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                double d = Math.sqrt(dx * dx + dz * dz);
+                if (d > radius || broken > 700) {
+                    continue;
+                }
+                // the crater is a ring: the Titan's own footprint stays where it stands, the ground falls away toward the rim
+                int deep = d < 2.8 ? 0 : (int) Math.round(2.0 * (1 - (d - 2.8) / Math.max(0.5, radius - 2.8)));
+                for (int dy = -deep; dy <= 9; dy++) {
+                    BlockPos pos = centre.offset(dx, dy, dz);
+                    BlockState state = level.getBlockState(pos);
+                    if (!state.isAir() && (state.is(BlockTags.LOGS) || soft(level, pos, state, SWORD_HARDNESS)) && (dy > 0 || d >= 2.8)) {
+                        level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+                                net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE);
+                        broken++;
+                        if (broken % 9 == 0) {
+                            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, state),
+                                    pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 6, 0.4, 0.4, 0.4, 0.15);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** A foot comes down on plants: they are crushed. */
+    void crush(ServerLevel level, Vec3 foot) {
+        if (!TitanEntity.cfg(TitanConfig.TITANFALL_BREAKS_BLOCKS) || !griefing(level)) {
+            return;
+        }
+        int broken = 0;
+        for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(foot.x - 1.1, foot.y + 0.05, foot.z - 1.1), BlockPos.containing(foot.x + 1.1, foot.y + 0.9, foot.z + 1.1))) {
+            BlockState state = level.getBlockState(pos);
+            if (broken < 10 && !state.isAir() && state.getDestroySpeed(level, pos) == 0 && state.getFluidState().isEmpty() && !state.hasBlockEntity()) {
+                level.destroyBlock(pos, false, this.titan);
+                broken++;
+            }
+        }
+    }
+
     /** Cracks left alone for a moment mend. */
     void tick(ServerLevel level) {
         if (this.wear.isEmpty() || level.getGameTime() % 10 != 0) {

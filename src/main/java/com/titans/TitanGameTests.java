@@ -105,7 +105,7 @@ public final class TitanGameTests {
             TitansMod.LOGGER.info("[titans-test] settle: tickCount={} removed={} y={} onGround={} dm={} flags noPhysics={} effAi={} canSim={} entityTicking={} chunkLoaded={} pos={}",
                     titan.tickCount, titan.isRemoved(), titan.getY(), titan.onGround(), titan.getDeltaMovement(), titan.noPhysics, titan.isEffectiveAi(), titan.isLocalInstanceAuthoritative(), helper.getLevel().isPositionEntityTicking(titan.blockPosition()), helper.getLevel().hasChunkAt(titan.blockPosition()), titan.position());
             helper.assertTrue(titan.onGround(), net.minecraft.network.chat.Component.literal("titan should land"));
-            helper.assertTrue(titan.getHealth() >= 499.0F, net.minecraft.network.chat.Component.literal("titan health " + titan.getHealth() + " of " + titan.getMaxHealth()));
+            helper.assertTrue(titan.getHealth() >= 499.0F, net.minecraft.network.chat.Component.literal("titan health " + titan.getHealth() + " of " + titan.getMaxHealth() + " last damage " + titan.getLastDamageSource()));
             helper.assertTrue(titan.getBoundingBox().getYsize() > 7.5, net.minecraft.network.chat.Component.literal("titan is big"));
         });
         settle.thenSucceed();
@@ -318,6 +318,8 @@ public final class TitanGameTests {
         floor(helper);
         net.minecraft.server.level.ServerPlayer caller = helper.makeMockServerPlayerInLevel();
         TitanEntity titan = helper.spawn(TitansMod.TITAN.get(), 12, 24, 12);
+        helper.setBlock(new net.minecraft.core.BlockPos(12, 1, 17), net.minecraft.world.level.block.Blocks.DIRT);
+        helper.setBlock(new net.minecraft.core.BlockPos(12, 1, 20), net.minecraft.world.level.block.Blocks.DIRT);
         titan.beginDrop(caller);
         var under = helper.spawn(net.minecraft.world.entity.EntityTypes.HUSK, 12, 1, 13);
         under.setNoAi(true);
@@ -331,6 +333,9 @@ public final class TitanGameTests {
             helper.assertTrue(under.isDeadOrDying(), why("nothing survives directly beneath"));
             helper.assertTrue(titan.getHealth() == titan.getMaxHealth(), why("the fall does not hurt it"));
             helper.assertTrue(titan.isOwnedBy(caller), why("it belongs to whoever called it"));
+            helper.assertBlockNotPresent(net.minecraft.world.level.block.Blocks.DIRT, new net.minecraft.core.BlockPos(12, 1, 17));
+            helper.assertBlockNotPresent(net.minecraft.world.level.block.Blocks.STONE, new net.minecraft.core.BlockPos(12, 0, 17));
+            helper.assertBlockPresent(net.minecraft.world.level.block.Blocks.DIRT, new net.minecraft.core.BlockPos(12, 1, 20));
         });
         seq.thenExecuteFor(com.titans.entity.TitanState.LANDED_TICKS + 2, titan::tick);
         seq.thenExecute(() -> helper.assertTrue(titan.state() == com.titans.entity.TitanState.NORMAL, why("then stands up")));

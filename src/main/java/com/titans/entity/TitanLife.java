@@ -268,6 +268,7 @@ final class TitanLife {
             }
         }
         level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, at.x, at.y + 0.5, at.z, 1, 0, 0, 0, 0);
+        this.titan.wreckage().slam(level, 6.5);
         level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.NEUTRAL, 7.0F, 0.55F);
         level.playSound(null, at.x, at.y, at.z, SoundEvents.ANVIL_LAND, SoundSource.NEUTRAL, 4.0F, 0.4F);
     }
@@ -286,6 +287,7 @@ final class TitanLife {
             this.hit(level, e, (float) TitanEntity.cfg(TitanConfig.STOMP_DAMAGE) * Math.clamp(intensity, 0.5F, 1.2F));
             level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.NEUTRAL, 1.0F, 0.6F);
         }
+        this.titan.wreckage().crush(level, foot);
         BlockState ground = level.getBlockState(BlockPos.containing(foot.x, foot.y - 0.3, foot.z));
         if (!ground.isAir()) {
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), foot.x, foot.y + 0.1, foot.z, (int) (14 * intensity), 0.7, 0.05, 0.7, 0.12);

@@ -119,6 +119,10 @@ public class TitanEntity extends LivingEntity {
     boolean autoStroke;
     private final TitanLife life = new TitanLife(this);
     private final Wreckage wreck = new Wreckage(this);
+
+    Wreckage wreckage() {
+        return this.wreck;
+    }
     private final TitanKit kit = new TitanKit(this);
     private final java.util.List<Entity> locks = new java.util.ArrayList<>();
     private Vec3 salvoAim = Vec3.ZERO;

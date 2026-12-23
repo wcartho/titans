@@ -212,3 +212,9 @@ Not checked: sounds by ear, real multiplayer, shader packs switched on, the inst
 - Block: the turn into it is reversed (negative roll) and the face still meets the blow.
 - Offline tuning is now parallel: `/tmp/.../par.sh` runs one `tunecut` per table and seed (`-Dtable -Dseed`).
 - Fixed a class-init ordering bug (twist constants were read as 0 while the tables were built).
+
+## Sword pass 6 (real cutting edge, cockpit swing, destruction)
+- The model's cutting edge is its straight thin side (-Z in sword space); the serrated back is +Z. Everything before this led with the back. In sword mode the sword is now turned half a turn about its length (`SwordMove.at`, `e`), with the grip rolls turned back (`TitanRig.hiltHandAt(swap, flip)`), and all cuts were re-tuned with a continuous edge-leads cost (`RigPreview edgecheck`: worst cos 0.89 or better).
+- Cockpit cuts are their own tables (TABLES[1], [3]): the hands start well off right and finish well off left, the blade stays raised through the pass so its broad face sweeps across the view.
+- Missiles and reactor explosions break blocks by default (`missilesBreakBlocks` now true). Titanfall blasts a ring crater and clears soft blocks (`Wreckage.slam`); footsteps crush plants (`Wreckage.crush`); config `titanfallBreaksBlocks`.
+- `spawn_settle` flakes about one run in four (titan health 490-494 of 500, most likely an explosion from a neighbouring test structure); it prints the last damage source now.
