@@ -105,6 +105,8 @@ public class TitanRenderer extends LivingEntityRenderer<TitanEntity, TitanRender
         in.blade = fx.blade;
         in.guard = fx.guard;
         in.bladeKind = titan.strokeCount();
+        in.parry = titan.parrySeconds(pt);
+        in.parrySide = titan.parrySide();
         in.vortex = Xo16Rig.ease(fx.vortex);
         s.caught = titan.vortexCaught();
         in.kneel = fx.kneel;

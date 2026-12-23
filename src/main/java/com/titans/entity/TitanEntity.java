@@ -75,6 +75,8 @@ public class TitanEntity extends LivingEntity {
     private static final EntityDataAccessor<Integer> SALVO_WAIT = SynchedEntityData.defineId(TitanEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> STROKE_LEFT = SynchedEntityData.defineId(TitanEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> STROKE_WAIT = SynchedEntityData.defineId(TitanEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Long> PARRY_AT = SynchedEntityData.defineId(TitanEntity.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Integer> PARRY_SIDE = SynchedEntityData.defineId(TitanEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> STROKES = SynchedEntityData.defineId(TitanEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> BLADE = SynchedEntityData.defineId(TitanEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> BLOCK = SynchedEntityData.defineId(TitanEntity.class, EntityDataSerializers.BOOLEAN);
@@ -116,6 +118,7 @@ public class TitanEntity extends LivingEntity {
     @Nullable Vec3 autoFire;
     boolean autoStroke;
     private final TitanLife life = new TitanLife(this);
+    private final Wreckage wreck = new Wreckage(this);
     private final TitanKit kit = new TitanKit(this);
     private final java.util.List<Entity> locks = new java.util.ArrayList<>();
     private Vec3 salvoAim = Vec3.ZERO;
@@ -197,6 +200,8 @@ public class TitanEntity extends LivingEntity {
         builder.define(STROKE_LEFT, 0);
         builder.define(STROKE_WAIT, 0);
         builder.define(STROKES, 0);
+        builder.define(PARRY_AT, -1000L);
+        builder.define(PARRY_SIDE, 1);
         builder.define(BLADE, false);
         builder.define(BLOCK, false);
         builder.define(VORTEX, false);
@@ -339,6 +344,17 @@ public class TitanEntity extends LivingEntity {
         return this.entityData.get(STROKES);
     }
 
+    /** Seconds since the raised blade took a blow, or -1 when it has not lately. */
+    public float parrySeconds(float partialTick) {
+        float seconds = (this.level().getGameTime() - this.entityData.get(PARRY_AT) + partialTick) / 20.0F;
+        return seconds > 1.0F ? -1.0F : seconds;
+    }
+
+    /** Which side the last blow on the blade came from: +1 the Titan's left, -1 its right. */
+    public int parrySide() {
+        return this.entityData.get(PARRY_SIDE);
+    }
+
     public boolean blocking() {
         return this.entityData.get(BLOCK);
     }
@@ -375,6 +391,9 @@ public class TitanEntity extends LivingEntity {
         if (to.normalize().dot(look) < 0.0) {
             return damage;
         }
+        Vec3 sideways = new Vec3(look.z, 0, -look.x);
+        this.entityData.set(PARRY_AT, level.getGameTime());
+        this.entityData.set(PARRY_SIDE, to.dot(sideways) >= 0 ? -1 : 1);
         Vec3 at = this.position().add(0, 6, 0).add(look.scale(2.6));
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, at.x, at.y, at.z, 16, 0.5, 0.4, 0.5, 0.6);
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 10, 0.4, 0.3, 0.4, 0.5);
@@ -922,6 +941,7 @@ public class TitanEntity extends LivingEntity {
             return;
         }
         ServerPlayer pilot = this.canPilot() && this.getControllingPassenger() instanceof ServerPlayer p ? p : null;
+        this.wreck.tick(level);
         boolean salvo = this.pilotSalvoQueued, stroke = this.pilotStrokeQueued;
         this.pilotSalvoQueued = this.pilotStrokeQueued = false;
         if (this.salvoWait() > 0) {
@@ -1050,6 +1070,7 @@ public class TitanEntity extends LivingEntity {
         Vec3 forward = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw)), left = new Vec3(Math.cos(yaw), 0, Math.sin(yaw));
         double arc = Math.cos(Math.toRadians(Arsenal.SWORD_ARC));
         boolean hit = false;
+        this.wreck.cut(level, pilot, forward, Arsenal.SWORD_REACH - 1.0, arc);
         for (Entity e : level.getEntities(this, this.getBoundingBox().inflate(Arsenal.SWORD_REACH, 1.5, Arsenal.SWORD_REACH))) {
             if (e == pilot || pilot == null && !(e instanceof net.minecraft.world.entity.monster.Enemy) || e instanceof TitanRocket || !e.isAlive() || !e.isAttackable()) {
                 continue;
@@ -1154,6 +1175,7 @@ public class TitanEntity extends LivingEntity {
             this.kit.dealt(victim, damage);
         } else if (block.getType() != HitResult.Type.MISS) {
             kind = 1;
+            this.wreck.chip(level, pilot, block.getBlockPos(), 1.0F);
         }
         Vec3 normal = kind == 1 ? Vec3.atLowerCornerOf(block.getDirection().getUnitVec3i()) : dir.scale(-1);
         try {

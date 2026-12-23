@@ -55,6 +55,9 @@ final class TitanRig {
         float blade, guard;
         /** Cuts made so far in sword mode: which cut this is and which guard the blade is in. */
         int bladeKind;
+        /** Seconds since the raised blade took a blow (-1 for none), and which side it came from, +1 left, -1 right. */
+        float parry = -1;
+        int parrySide;
         /** 0..1: the missile pod raised over the shoulder, and its tubes open. */
         float podRaised, podOpen;
         /** 0..1: down on one knee; 0..1: power gone, folding to the ground. */
@@ -274,7 +277,7 @@ final class TitanRig {
         this.body(in);
         this.hatch(in);
         this.pod(in);
-        this.swordMatrix.set(this.torso()).mul(SwordMove.at(in.swordSeconds, in.external < 0.01F, in.blade, in.guard, in.bladeKind, in.age));
+        this.swordMatrix.set(this.torso()).mul(SwordMove.at(in.swordSeconds, in.external < 0.01F, in.blade, in.guard, in.bladeKind, in.age, in.parry, in.parrySide));
         if (in.hasGun) {
             this.holdGun(in, reloadHand);
         }
@@ -650,17 +653,21 @@ final class TitanRig {
         Quaternionf gunTurn = this.gunMatrix.getNormalizedRotation(new Quaternionf());
         Quaternionf rightTurn = new Quaternionf(gunTurn).mul(RIGHT_HAND);
         float onHilt = Math.max(SwordMove.hand(in.swordSeconds), ease(in.blade));
+        float swap = SwordMove.swap(in.swordSeconds, in.bladeKind);
         Vector3f rightForearm = torso.transformDirection(new Vector3f(0.30F, 0.42F, 0.86F));
         Vector3f rightUpper = torso.transformDirection(new Vector3f(0.05F, -0.35F, 0.94F));
         Vector3f rightPole = torso.transformPosition(new Vector3f(-2.9F, 3.6F, -2.4F));
         if (onHilt > 0) {
-            Vector3f hilt = this.swordMatrix.transformPosition(new Vector3f(hiltHandAt()));
+            Vector3f hilt = this.swordMatrix.transformPosition(new Vector3f(hiltHandAt(swap)));
             float arc = (float) Math.sin(Math.PI * onHilt);
             rightWrist.lerp(hilt, onHilt).add(torso.transformDirection(new Vector3f(-1.0F * arc, 0.25F * arc, 1.27F * arc)));
             rightTurn.slerp(this.swordMatrix.getNormalizedRotation(new Quaternionf()).mul(hiltHand()), onHilt);
+            Vector3f[] droop = this.droop(rightWrist, this.at(this.rightShoulder), this.rightArm.foreLength, torso);
+            float sag = ease(in.blade) * DROOP;
             rightPole.lerp(torso.transformPosition(new Vector3f(-5.7F, 4.5F, 4.5F)), onHilt);
             Vector3f from = torso.transformPosition(new Vector3f(-1.75F, 5.35F, -0.55F).lerp(new Vector3f(-1.9F, 4.4F, 0.9F), 1 - ext));
             rightForearm.lerp(new Vector3f(rightWrist).sub(from).normalize(), onHilt);
+            rightForearm.lerp(droop[0], sag);
         }
         this.rightArm.neutral = swordNeutralRight * ease(in.blade);
         this.leftArm.neutral = -80 + swordNeutralLeft * ease(in.blade);
@@ -674,7 +681,7 @@ final class TitanRig {
         }
         if (in.blade > 0.01F || in.swordSeconds >= SwordMove.GRAB && in.swordSeconds <= SwordMove.STOWED) {
             // the sword is wherever the hand really is
-            Matrix4f held = new Matrix4f().translationRotate(hiltHandAt(), hiltHand()).invert();
+            Matrix4f held = new Matrix4f().translationRotate(hiltHandAt(swap), hiltHand()).invert();
             float firm = in.blade > 0.01F ? ease(in.blade)
                     : Math.min(ease((in.swordSeconds - SwordMove.GRAB) / 0.05F), ease((SwordMove.STOWED - in.swordSeconds) / 0.12F));
             Matrix4f inHand = new Matrix4f().translationRotate(this.at(this.rightWrist), this.rotationOf(this.rightWrist)).mul(held);
@@ -702,7 +709,7 @@ final class TitanRig {
         }
         // sword mode: both hands on the hilt
         float two = ease(in.blade) * (1 - ease(in.vortex));
-        Vector3f hiltLeft = this.swordMatrix.transformPosition(new Vector3f(hiltLeftAt()));
+        Vector3f hiltLeft = this.swordMatrix.transformPosition(new Vector3f(hiltLeftAt(swap)));
         Quaternionf hiltLeftTurn = this.swordMatrix.getNormalizedRotation(new Quaternionf()).mul(hiltLeft());
         if (two > 0) {
             hand.lerp(hiltLeft, two);
@@ -716,18 +723,20 @@ final class TitanRig {
             Vector3f fingers = handTurn.transform(new Vector3f(1, 0, 0));
             Vector3f forearm = torso.transformDirection(new Vector3f(hold.forearm)).normalize().lerp(fingers, 0.45F);
             Vector3f held = this.gunMatrix.transformPosition(new Vector3f(hold.wrist));
+            Vector3f upper = torso.transformDirection(new Vector3f(-0.22F, 0.30F, 0.93F));
             if (two > 0) {
                 held.lerp(hiltLeft, two);
                 handTurn.slerp(hiltLeftTurn, two);
                 forearm.lerp(new Vector3f(held).sub(this.at(this.leftShoulder)).normalize(), two);
+                Vector3f[] droop = this.droop(held, this.at(this.leftShoulder), this.leftArm.foreLength, torso);
+                forearm.lerp(droop[0], two * DROOP);
             }
             if (ward > 0) {
                 held.lerp(wardAt, ward);
                 handTurn.slerp(wardTurn, ward);
                 forearm.lerp(torso.transformDirection(new Vector3f(-0.30F, 0.62F, 0.72F)), ward);
             }
-            this.leftArm.solve(held, handTurn, forearm,
-                    torso.transformDirection(new Vector3f(-0.22F, 0.30F, 0.93F)));
+            this.leftArm.solve(held, handTurn, forearm, upper);
         } else {
             this.reach(this.leftShoulder, this.leftElbow, this.leftWrist, hand);
             this.swivel(this.leftShoulder, this.leftElbow, this.leftWrist, torso.transformPosition(new Vector3f(3.0F, 3.4F, -1.8F)));
@@ -765,8 +774,9 @@ final class TitanRig {
         for (int k = 0; k < 3; k++) {
             right[k] = mix(TRIGGER_READY[k], RIGHT_FINGERS[k], pull);
         }
-        this.fingers("r", Xo16Rig.blend(right, HILT_FINGERS, onHilt));
-        this.fingers("l", Xo16Rig.blend(Xo16Rig.blend(Xo16Rig.blend(Xo16Rig.blend(Xo16Rig.RELAXED, hold.curls, eased), this.doing.fingers, busy), SPREAD, ward), HILT_LEFT_FINGERS, two));
+        float pass = 0.5F * (float) Math.sin(Math.PI * swap);
+        this.fingers("r", Xo16Rig.blend(right, Xo16Rig.blend(HILT_FINGERS, Xo16Rig.RELAXED, pass), onHilt));
+        this.fingers("l", Xo16Rig.blend(Xo16Rig.blend(Xo16Rig.blend(Xo16Rig.blend(Xo16Rig.RELAXED, hold.curls, eased), this.doing.fingers, busy), SPREAD, ward), Xo16Rig.blend(HILT_LEFT_FINGERS, Xo16Rig.RELAXED, pass), two));
         this.vortexAt.set(this.at(this.leftWrist)).add(torso.transformDirection(new Vector3f(-0.08F, 0.62F, 0.95F)));
         this.pose.globals(this.model, this.globals);
     }
@@ -808,6 +818,31 @@ final class TitanRig {
 
     private static Quaternionf rolled(Quaternionf turn, float degrees) {
         return new Quaternionf().rotationY(degrees * RAD).mul(turn);
+    }
+
+    /** How far the elbows hang below the shoulders with the sword in both hands: out of the pilot's view and a heavy stance. */
+    static float DROOP = Float.parseFloat(System.getProperty("titans.droop", "1"));
+    static float DROP = Float.parseFloat(System.getProperty("titans.drop", "0.4"));
+
+    /** The forearm turned up so the elbow hangs low, in the torso frame. */
+    private Vector3f[] droop(Vector3f held, Vector3f shoulder, float forearmLength, Matrix4f torso) {
+        Vector3f line = new Vector3f(held).sub(shoulder).normalize();
+        Vector3f f = new Vector3f(line).add(torso.transformDirection(new Vector3f(0, DROP, 0))).normalize();
+        return new Vector3f[] {f, null};
+    }
+
+    /** The hands pass each other on the grip when the next cut comes from the other side; {@code swap} 0 has the right on top. */
+    private static Vector3f slid(Vector3f at, float y, float swap) {
+        float lift = 1 + 0.35F * (float) Math.sin(Math.PI * swap);
+        return new Vector3f(at.x * lift, y, at.z * lift);
+    }
+
+    static Vector3f hiltHandAt(float swap) {
+        return slid(rolled(HILT_HAND_AT0, rollRight), HILT_HAND_AT0.y + (HILT_LEFT_AT0.y - HILT_HAND_AT0.y) * swap, swap);
+    }
+
+    static Vector3f hiltLeftAt(float swap) {
+        return slid(rolled(HILT_LEFT_AT0, rollLeft), HILT_LEFT_AT0.y + (HILT_HAND_AT0.y - HILT_LEFT_AT0.y) * swap, swap);
     }
 
     static Vector3f hiltHandAt() { return rolled(HILT_HAND_AT0, rollRight); }

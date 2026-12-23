@@ -198,3 +198,10 @@ Tests: 18 unit tests, 11 game tests. `-Pautotest=<label>` labels: `free*` gaits 
 - **Memory**: harness runs capped (`-Xmx2g`, direct memory 1g, screenshots throttled); daemon 2g.
 
 Not checked: sounds by ear, real multiplayer, shader packs switched on, the installed jar inside the actual launcher.
+
+## Sword pass 4 (hand swap, block face-out, parry, destruction)
+- The hand on top of the grip follows the cut: left on top for left-to-right cuts, right on top for right-to-left; the hands pass each other during the return (`SwordMove.swap`, `TitanRig.hiltHandAt(swap)`).
+- Elbows hang low in sword mode (`TitanRig.droop`, `titans.drop`), cut tables re-tuned offline (`RigPreview tunecut`), forearm twist peak 180 -> about 108 degrees, no elbow flips.
+- Block: broad face to the enemy (`SwordMove.BLOCKP`, tuned with `RigPreview tuneblock`); a blow on it knocks the blade and rings out (`PARRY_AT`/`PARRY_SIDE`, `SwordMove.kicked`, camera kick).
+- World damage (`entity/Wreckage`): the sword cuts soft blocks (hardness <= 3.5) in its arc and fells trees; XO-16 rounds crack soft blocks (<= 2.5) and break them. Config `swordBreaksBlocks`, `gunBreaksBlocks`; needs mobGriefing; respects spawn protection.
+- Not yet looked at in the real game.

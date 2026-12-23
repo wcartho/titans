@@ -70,6 +70,7 @@ public final class TitanGunFx {
     final java.util.ArrayDeque<float[]> swordTrail = new java.util.ArrayDeque<>();
     /** The same for the sword stroke and the missile salvo. */
     public float strokeClock = -1, salvoClock = -1;
+    private float lastParry = -1;
     /** 0..1 how far the blade is out in the hand, and how far it is raised to block. */
     public float blade, guard;
     /** Down on a knee, power gone, attention on someone: smoothed for the rig. */
@@ -263,6 +264,11 @@ public final class TitanGunFx {
         if (mine && crossed(strokeBefore, this.strokeClock, (heavy ? SwordMove.B_STRIKE : SwordMove.STRIKE) - 0.03F)) {
             TitanCamera.INSTANCE.onSwordStroke(heavy, heavy && Math.floorMod(titan.strokeCount() - 1, 2) == 1 ? -1 : 1);
         }
+        float parry = titan.parrySeconds(partialTick);
+        if (mine && parry >= 0 && (this.lastParry < 0 || parry < this.lastParry)) {
+            TitanCamera.INSTANCE.onSwordStroke(true, titan.parrySide());
+        }
+        this.lastParry = parry;
         for (int i = 0; mine && i < Arsenal.ROCKETS; i++) {
             if (crossed(salvoBefore, this.salvoClock, (Arsenal.FIRST_ROCKET + i * Arsenal.ROCKET_INTERVAL) / 20.0F)) {
                 TitanCamera.INSTANCE.onReloadBeat(0.55F);

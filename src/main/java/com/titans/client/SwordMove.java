@@ -89,8 +89,35 @@ final class SwordMove {
             {key(0, 0.00F, 5.35F, 1.30F, 0.10F, 0.80F, 0.60F, 0.0F, -0.60F, 0.80F), key(0, -0.10F, 5.65F, 1.35F, 0.35F, 0.90F, 0.25F, 0.0F, -0.27F, 0.96F)},
             {key(0, 0.00F, 5.45F, 2.05F, 0.10F, 0.80F, 0.60F, 0.0F, -0.60F, 0.80F), key(0, -0.10F, 5.75F, 2.10F, 0.35F, 0.90F, 0.25F, 0.0F, -0.27F, 0.96F)}};
     /** The blade stands up in front of the chest, a little across the body, with the same grip as the guard so the wrists do not turn. */
-    private static final Key[] BLOCK = {key(0, 0.05F, 5.75F, 1.45F, 0.30F, 0.93F, 0.20F, 0.0F, -0.21F, 0.98F),
-            key(0, 0.05F, 5.85F, 2.20F, 0.30F, 0.93F, 0.20F, 0.0F, -0.21F, 0.98F)};
+    private static final Key[] BLOCK = new Key[2];
+    /**
+     * The block, in the cockpit and outside: hilt x, y, z, blade direction, and the turn of the blade about its length from the guard. The
+     * broad face of the blade meets the blow. Tuned offline (RigPreview {@code tuneblock}) so that neither wrist bends far.
+     */
+    static float[][] BLOCKP = {{0.43F, 5.95F, 1.05F, 0.03F, 0.98F, -0.10F, 62F}, {0.45F, 5.95F, 1.80F, -0.26F, 1.07F, 0.13F, 50F}};
+
+    static {
+        rebuildBlock();
+    }
+
+    static void rebuildBlock() {
+        for (int i = 0; i < 2; i++) {
+            float[] p = BLOCKP[i];
+            Key k = key(0, p[0], p[1], p[2], p[3], p[4], p[5], 0.0F, -0.21F, 0.98F);
+            k.turn.rotateY((float) Math.toRadians(p[6]));
+            BLOCK[i] = k;
+        }
+    }
+
+    /** Which hand is on top of the grip: 0 the right, 1 the left. It is the one on the side the next cut comes from, and changes hands as the blade comes back. */
+    static float swap(float t, int count) {
+        float next = Math.floorMod(count, 2);
+        if (t < 0) {
+            return next;
+        }
+        float cut = Math.floorMod(count - 1, 2);
+        return cut + (next - cut) * Xo16Rig.ease((t - (B_HOLD - 0.04F)) / (B_END - B_HOLD + 0.04F));
+    }
 
     /** Four kinds of cut, round and round: right to left across and down, left to right rising, right to left flat, left to right down. */
     private static final Key[][][] HEAVY = new Key[4][2][];
@@ -103,10 +130,10 @@ final class SwordMove {
     static float[][][] TABLES = new float[4][][];
 
     static {
-        TABLES[0] = new float[][] {{0.08F, -0.50F, 6.01F, 0.79F, -35F, 24F, 46F}, {0.14F, -0.54F, 5.96F, 0.78F, -44F, 27F, 27F}, {0.17F, -0.41F, 5.73F, 1.07F, -10F, 35F, 6F}, {0.20F, -0.23F, 5.41F, 1.40F, 95F, 21F, -48F}, {0.23F, 0.12F, 5.33F, 1.47F, 137F, 21F, -67F}, {0.26F, 0.38F, 5.30F, 1.34F, 161F, 18F, -73F}, {0.34F, 0.37F, 5.40F, 1.23F, 172F, 7F, -87F}, {0.54F, 0.10F, 5.39F, 1.28F, 120F, 33F, -62F}};
-        TABLES[1] = new float[][] {{0.08F, -0.43F, 5.94F, 1.55F, -21F, 38F, 30F}, {0.14F, -0.50F, 6.15F, 1.50F, -39F, 17F, 59F}, {0.17F, -0.33F, 5.84F, 1.81F, 6F, 19F, -27F}, {0.20F, -0.06F, 5.64F, 2.11F, 73F, 20F, -13F}, {0.23F, 0.26F, 5.52F, 2.21F, 137F, 6F, -42F}, {0.26F, 0.47F, 5.47F, 2.12F, 162F, -5F, -57F}, {0.34F, 0.55F, 5.47F, 2.06F, 179F, 3F, -59F}, {0.54F, 0.24F, 5.53F, 2.06F, 118F, 23F, -58F}};
-        TABLES[2] = new float[][] {{0.08F, 0.34F, 6.02F, 0.75F, 191F, 38F, -81F}, {0.14F, 0.55F, 5.97F, 0.85F, 200F, 22F, -75F}, {0.17F, 0.38F, 5.62F, 1.14F, 155F, 11F, -91F}, {0.20F, 0.04F, 5.52F, 1.33F, 103F, 38F, -55F}, {0.23F, -0.19F, 5.39F, 1.45F, 64F, -16F, -86F}, {0.26F, -0.47F, 5.40F, 1.35F, 22F, 12F, -36F}, {0.34F, -0.58F, 5.31F, 1.31F, 10F, 10F, -56F}, {0.54F, -0.27F, 5.38F, 1.31F, 65F, 23F, -62F}};
-        TABLES[3] = new float[][] {{0.08F, 0.51F, 6.02F, 1.55F, 173F, 27F, -69F}, {0.14F, 0.49F, 6.00F, 1.56F, 185F, 13F, -60F}, {0.17F, 0.35F, 5.82F, 1.77F, 182F, -16F, -60F}, {0.20F, 0.06F, 5.73F, 2.11F, 95F, 5F, -33F}, {0.23F, -0.25F, 5.53F, 2.19F, 58F, 1F, -66F}, {0.26F, -0.48F, 5.48F, 2.09F, 19F, 16F, -24F}, {0.34F, -0.55F, 5.45F, 2.05F, 5F, 1F, -51F}, {0.54F, -0.26F, 5.51F, 2.05F, 62F, 14F, -52F}};
+        TABLES[0] = new float[][] {{0.08F, -0.50F, 6.01F, 0.79F, -35F, 25F, 41F}, {0.14F, -0.54F, 5.96F, 0.79F, -44F, 28F, 24F}, {0.17F, -0.41F, 5.73F, 1.06F, -12F, 37F, 4F}, {0.20F, -0.27F, 5.36F, 1.42F, 94F, 25F, -44F}, {0.23F, 0.10F, 5.31F, 1.48F, 138F, 27F, -56F}, {0.26F, 0.34F, 5.30F, 1.33F, 161F, 24F, -66F}, {0.34F, 0.33F, 5.38F, 1.20F, 173F, 16F, -78F}, {0.54F, 0.07F, 5.35F, 1.27F, 120F, 43F, -56F}};
+        TABLES[1] = new float[][] {{0.08F, -0.43F, 5.94F, 1.55F, -20F, 38F, 2F}, {0.14F, -0.50F, 6.15F, 1.51F, -46F, 22F, 39F}, {0.17F, -0.31F, 5.84F, 1.81F, 1F, 33F, -4F}, {0.20F, -0.04F, 5.60F, 2.13F, 73F, 38F, -16F}, {0.23F, 0.25F, 5.47F, 2.22F, 140F, 14F, -56F}, {0.26F, 0.45F, 5.44F, 2.11F, 162F, 0F, -67F}, {0.34F, 0.55F, 5.46F, 2.05F, 180F, 7F, -61F}, {0.54F, 0.24F, 5.51F, 2.06F, 118F, 32F, -51F}};
+        TABLES[2] = new float[][] {{0.08F, 0.33F, 5.99F, 0.76F, 182F, 42F, -84F}, {0.14F, 0.48F, 5.94F, 0.85F, 183F, 41F, -83F}, {0.17F, 0.35F, 5.57F, 1.12F, 166F, 12F, -90F}, {0.20F, -0.01F, 5.49F, 1.33F, 98F, 52F, -45F}, {0.23F, -0.19F, 5.37F, 1.45F, 75F, -18F, -78F}, {0.26F, -0.35F, 5.41F, 1.33F, 22F, 17F, -36F}, {0.34F, -0.51F, 5.31F, 1.29F, 12F, 17F, -58F}, {0.54F, -0.32F, 5.36F, 1.32F, 64F, 32F, -55F}};
+        TABLES[3] = new float[][] {{0.08F, 0.51F, 5.98F, 1.57F, 163F, 33F, -75F}, {0.14F, 0.46F, 5.96F, 1.59F, 171F, 19F, -73F}, {0.17F, 0.38F, 5.75F, 1.73F, 161F, -18F, -73F}, {0.20F, 0.07F, 5.69F, 2.09F, 87F, 27F, -47F}, {0.23F, -0.24F, 5.52F, 2.19F, 65F, 1F, -71F}, {0.26F, -0.46F, 5.48F, 2.09F, 24F, 29F, -43F}, {0.34F, -0.56F, 5.41F, 2.04F, 12F, 16F, -65F}, {0.54F, -0.26F, 5.50F, 2.05F, 63F, 22F, -61F}};
         rebuild();
     }
 
@@ -195,11 +222,26 @@ final class SwordMove {
 
     /** The sword's placement in the torso frame, on its clamp or in the hand ready, blocking or cutting. */
     static Matrix4f at(float t, boolean seated, float blade, float guard, int count, float age) {
+        return at(t, seated, blade, guard, count, age, -1, 0);
+    }
+
+    /** A blow on the blade: it is knocked back and round, and rings out through the arms. */
+    private static Key kicked(Key b, float parry, int side) {
+        if (parry < 0 || parry > 0.9F) {
+            return b;
+        }
+        float f = (float) (Math.exp(-6.5F * parry) * Math.cos(15 * parry));
+        Quaternionf knock = new Quaternionf().rotationZ(side * 0.42F * f).rotateX(-0.20F * f);
+        Vector3f hilt = new Vector3f(b.hilt).add(side * 0.10F * f, 0.05F * f, -0.28F * f);
+        return new Key(0, hilt, knock.mul(b.turn, new Quaternionf()));
+    }
+
+    static Matrix4f at(float t, boolean seated, float blade, float guard, int count, float age, float parry, int side) {
         if (blade <= 0.01F) {
             return at(t, seated);
         }
         // idle, cut and block are one motion: the pose is always the stance, the cut or the block, mixed by how far each is
-        Key a = STANCE[seated ? 1 : 0][Math.floorMod(count, 2)], b = BLOCK[seated ? 1 : 0];
+        Key a = STANCE[seated ? 1 : 0][Math.floorMod(count, 2)], b = kicked(BLOCK[seated ? 1 : 0], parry, side);
         float g = Xo16Rig.ease(guard);
         Vector3f breath = new Vector3f(0.025F * (float) Math.sin(age * 0.07F), 0.03F * (float) Math.sin(age * 0.05F + 1), 0.02F * (float) Math.sin(age * 0.06F + 2));
         Matrix4f base;

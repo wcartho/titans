@@ -147,8 +147,22 @@ public final class TitanGameTests {
         seq.thenExecuteFor(2, titan::tick);
         seq.thenExecute(() -> helper.assertTrue(titan.reloadLeft() > 0, net.minecraft.network.chat.Component.literal("reload starts")));
         seq.thenExecuteFor(com.titans.weapon.Xo16.RELOAD_TICKS + 2, titan::tick);
-        seq.thenExecute(() -> helper.assertTrue(titan.ammo() == com.titans.weapon.Xo16.MAGAZINE && titan.reloadLeft() == 0,
-                net.minecraft.network.chat.Component.literal("reload refills the magazine")));
+        seq.thenExecute(() -> {
+            helper.assertTrue(titan.ammo() == com.titans.weapon.Xo16.MAGAZINE && titan.reloadLeft() == 0,
+                    net.minecraft.network.chat.Component.literal("reload refills the magazine"));
+            target.discard();
+            net.minecraft.core.BlockPos wall = new net.minecraft.core.BlockPos(12, 1, 22);
+            helper.setBlock(wall, net.minecraft.world.level.block.Blocks.DIRT);
+            Vec3 toWall = Vec3.atCenterOf(helper.absolutePos(wall)).subtract(pilot.getEyePosition());
+            pilot.setYRot((float) (Math.toDegrees(Math.atan2(-toWall.x, toWall.z))));
+            pilot.setXRot((float) -Math.toDegrees(Math.atan2(toWall.y, Math.sqrt(toWall.x * toWall.x + toWall.z * toWall.z))));
+            titan.pilotFireHeld = true;
+        });
+        seq.thenExecuteFor(20, titan::tick);
+        seq.thenExecute(() -> {
+            helper.assertBlockNotPresent(net.minecraft.world.level.block.Blocks.DIRT, new net.minecraft.core.BlockPos(12, 1, 22));
+            titan.pilotFireHeld = false;
+        });
         seq.thenSucceed();
     }
 
@@ -405,6 +419,10 @@ public final class TitanGameTests {
         seq.thenExecuteFor(TitanAccess.BOARDING.ticks + TitanAccess.BOOTING.ticks + 2, titan::tick);
         seq.thenExecute(() -> {
             titan.setYRot(0);
+            helper.setBlock(new net.minecraft.core.BlockPos(12, 1, 8), net.minecraft.world.level.block.Blocks.DIRT);
+            helper.setBlock(new net.minecraft.core.BlockPos(13, 2, 8), net.minecraft.world.level.block.Blocks.OAK_PLANKS);
+            helper.setBlock(new net.minecraft.core.BlockPos(11, 1, 8), net.minecraft.world.level.block.Blocks.OBSIDIAN);
+            helper.setBlock(new net.minecraft.core.BlockPos(12, 1, 20), net.minecraft.world.level.block.Blocks.DIRT);
             titan.pilotBlade(true);
             helper.assertTrue(titan.bladeOut(), why("2 draws the blade"));
             titan.pilotFireHeld = true; // a click in sword mode is a cut, never a shot
@@ -415,6 +433,10 @@ public final class TitanGameTests {
         seq.thenExecute(() -> {
             helper.assertTrue(near.getHealth() <= near.getMaxHealth() - 55, why("a click cuts hard"));
             helper.assertTrue(titan.shotCount() == 0, why("the gun stays quiet in sword mode"));
+            helper.assertBlockPresent(net.minecraft.world.level.block.Blocks.OBSIDIAN, new net.minecraft.core.BlockPos(11, 1, 8));
+            helper.assertBlockPresent(net.minecraft.world.level.block.Blocks.DIRT, new net.minecraft.core.BlockPos(12, 1, 20));
+            helper.assertBlockNotPresent(net.minecraft.world.level.block.Blocks.DIRT, new net.minecraft.core.BlockPos(12, 1, 8));
+            helper.assertBlockNotPresent(net.minecraft.world.level.block.Blocks.OAK_PLANKS, new net.minecraft.core.BlockPos(13, 2, 8));
             titan.pilotFireHeld = false;
         });
         seq.thenExecuteFor(com.titans.weapon.Arsenal.BLADE_STROKE_TICKS + 4, titan::tick);
@@ -430,6 +452,7 @@ public final class TitanGameTests {
             titan.hurtServer(helper.getLevel(), helper.getLevel().damageSources().mobAttack(near), 20);
             TitansMod.LOGGER.info("[titans-test] block: {} -> {}", before, titan.getHealth());
             helper.assertTrue(before - titan.getHealth() < 6, why("a blow from the front is turned aside"));
+            helper.assertTrue(titan.parrySeconds(0) >= 0 && titan.parrySeconds(0) < 0.2F, why("the blade is knocked by the blow"));
             titan.pilotShield(false);
             titan.pilotBlade(false);
         });

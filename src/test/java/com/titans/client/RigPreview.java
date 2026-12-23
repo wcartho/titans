@@ -99,6 +99,10 @@ public final class RigPreview {
             }
             return;
         }
+        if (a[2].equals("tuneblock")) {
+            tuneBlock(rig);
+            return;
+        }
         if (a[2].equals("tunecut")) {
             tuneCuts(rig);
             return;
@@ -543,7 +547,7 @@ public final class RigPreview {
                 for (int side = 0; side < 2; side++) {
                     String n = side == 0 ? "l" : "r";
                     int wrist = titan.nodeByName.get("def_" + n + "_wrist"), elbow = titan.nodeByName.get("def_" + n + "_elbow");
-                    Vector3f target = rig.swordMatrix.transformPosition(new Vector3f(side == 0 ? TitanRig.hiltLeftAt() : TitanRig.hiltHandAt()));
+                    Vector3f target = rig.swordMatrix.transformPosition(new Vector3f(side == 0 ? TitanRig.hiltLeftAt(SwordMove.swap(in.swordSeconds, in.bladeKind)) : TitanRig.hiltHandAt(SwordMove.swap(in.swordSeconds, in.bladeKind))));
                     cost += Math.pow(rig.at(wrist).distance(target) * 300, 2);
                     Vector3f fore = rig.at(wrist).sub(rig.at(elbow)).normalize();
                     Vector3f hand = rig.globals[wrist].getNormalizedRotation(new org.joml.Quaternionf()).transform(new Vector3f(1, 0, 0));
@@ -635,6 +639,73 @@ public final class RigPreview {
         }
     }
 
+    static float blockCost(TitanRig rig, boolean seated) {
+        float cost = 0;
+        seat = seated;
+        for (int count = 0; count < 2; count++) {
+            TitanRig.Input in = scene("idle", 0);
+            in.external = seated ? 0 : 1; in.blade = 1; in.guard = 1; in.swordSeconds = -1; in.bladeKind = count; in.age = 50;
+            gunRig.external = in.external;
+            gunRig.animate(0, 0, 40, 0, false, -1);
+            rig.pose(in, gunRig);
+            Matrix4f torso = new Matrix4f(rig.globals[rig.spine]).mul(rig.spineRest.invert(new Matrix4f()));
+            // the broad face of the blade, its x axis, must meet the blow: it points along the torso's forward
+            Vector3f face = rig.swordMatrix.transformDirection(new Vector3f(1, 0, 0));
+            Vector3f ahead = torso.transformDirection(new Vector3f(0, 0, 1));
+            cost += 4000 * Math.pow(1 - Math.abs(face.dot(ahead)), 2);
+            Vector3f blade = rig.swordMatrix.transformDirection(new Vector3f(0, 1, 0));
+            Vector3f up = torso.transformDirection(new Vector3f(0, 1, 0));
+            cost += 3000 * Math.pow(Math.max(0, 0.82F - blade.dot(up)), 2);
+            for (int side = 0; side < 2; side++) {
+                String n = side == 0 ? "l" : "r";
+                int wrist = titan.nodeByName.get("def_" + n + "_wrist"), elbow = titan.nodeByName.get("def_" + n + "_elbow");
+                float swap = SwordMove.swap(-1, count);
+                Vector3f target = rig.swordMatrix.transformPosition(new Vector3f(side == 0 ? TitanRig.hiltLeftAt(swap) : TitanRig.hiltHandAt(swap)));
+                cost += Math.pow(rig.at(wrist).distance(target) * 300, 2);
+                Vector3f fore = rig.at(wrist).sub(rig.at(elbow)).normalize();
+                Vector3f hand = rig.globals[wrist].getNormalizedRotation(new org.joml.Quaternionf()).transform(new Vector3f(1, 0, 0));
+                float bend = (float) Math.toDegrees(Math.acos(Math.clamp(fore.dot(hand), -1F, 1F)));
+                cost += 2 * Math.pow(Math.max(0, bend - 55), 2);
+                float twist = Math.abs((float) Math.toDegrees((side == 0 ? rig.leftArm : rig.rightArm).twist));
+                cost += Math.pow(Math.max(0, twist - 130), 2);
+            }
+        }
+        return cost;
+    }
+
+    static void tuneBlock(TitanRig rig) {
+        java.util.Random random = new java.util.Random(5);
+        float[] scale = {0.06F, 0.08F, 0.08F, 0.08F, 0.05F, 0.08F, 12};
+        for (int index = 0; index < 2; index++) {
+            boolean seated = index == 1;
+            float[] best = SwordMove.BLOCKP[index].clone();
+            SwordMove.BLOCKP[index] = best;
+            SwordMove.rebuildBlock();
+            float[] home = best.clone();
+            float start = blockCost(rig, seated), bestCost = start;
+            for (int iter = 0; iter < 9000; iter++) {
+                float[] cand = best.clone();
+                int changes = 1 + random.nextInt(3);
+                for (int c = 0; c < changes; c++) {
+                    int col = random.nextInt(7);
+                    cand[col] += (float) random.nextGaussian() * scale[col] * (0.3F + 1 - iter / 9000F);
+                }
+                SwordMove.BLOCKP[index] = cand;
+                SwordMove.rebuildBlock();
+                float cost = blockCost(rig, seated);
+                for (int c = 0; c < 3; c++) cost += 3000 * Math.pow(Math.max(0, Math.abs(cand[c] - home[c]) - Float.parseFloat(System.getProperty("tol", "0.22"))) / 0.1F, 2);
+                cost += 3000 * Math.pow(Math.max(0, cand[1] - Float.parseFloat(System.getProperty("ymax", "5.95"))) / 0.05F, 2);
+                Vector3f d0 = new Vector3f(home[3], home[4], home[5]).normalize(), d1 = new Vector3f(cand[3], cand[4], cand[5]).normalize();
+                cost += 6000 * Math.pow(Math.max(0, Float.parseFloat(System.getProperty("dot", "0.93")) - d0.dot(d1)), 2);
+                if (cost < bestCost) { bestCost = cost; best = cand; }
+            }
+            SwordMove.BLOCKP[index] = best;
+            SwordMove.rebuildBlock();
+            System.out.printf("block %s: cost %.0f -> %.0f%n", seated ? "seat" : "out", start, bestCost);
+            System.out.println("BLOCK" + index + String.format(java.util.Locale.ROOT, " {%.2fF, %.2fF, %.2fF, %.2fF, %.2fF, %.2fF, %.0fF}", best[0], best[1], best[2], best[3], best[4], best[5], best[6]));
+        }
+    }
+
     /** Keeps the tuned cut close to the one that was designed, and the roll from jumping about. */
     static float reg(float[][] t, float[][] base) {
         float c = 0;
@@ -678,7 +749,7 @@ public final class RigPreview {
                     for (int side = 0; side < 2; side++) {
                         String n = side == 0 ? "l" : "r";
                         int wrist = titan.nodeByName.get("def_" + n + "_wrist"), elbow = titan.nodeByName.get("def_" + n + "_elbow");
-                        Vector3f target = rig.swordMatrix.transformPosition(new Vector3f(side == 0 ? TitanRig.hiltLeftAt() : TitanRig.hiltHandAt()));
+                        Vector3f target = rig.swordMatrix.transformPosition(new Vector3f(side == 0 ? TitanRig.hiltLeftAt(SwordMove.swap(in.swordSeconds, in.bladeKind)) : TitanRig.hiltHandAt(SwordMove.swap(in.swordSeconds, in.bladeKind))));
                         float err = rig.at(wrist).distance(target);
                         Vector3f fore = rig.at(wrist).sub(rig.at(elbow)).normalize();
                         Vector3f hand = rig.globals[wrist].getNormalizedRotation(new org.joml.Quaternionf()).transform(new Vector3f(1, 0, 0));

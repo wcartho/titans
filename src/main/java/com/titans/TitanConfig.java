@@ -93,6 +93,12 @@ public final class TitanConfig {
     public static final ModConfigSpec.DoubleValue MISSILE_POWER = B
             .comment("Explosion power of one shoulder missile (TNT is 4)")
             .defineInRange("missilePower", 2.8, 0.0, 10.0);
+    public static final ModConfigSpec.BooleanValue SWORD_BREAKS_BLOCKS = B
+            .comment("Whether the sword cuts down soft blocks and trees in its arc (also needs the mobGriefing game rule)")
+            .define("swordBreaksBlocks", true);
+    public static final ModConfigSpec.BooleanValue GUN_BREAKS_BLOCKS = B
+            .comment("Whether XO-16 rounds wear soft blocks down until they break (also needs the mobGriefing game rule)")
+            .define("gunBreaksBlocks", true);
     public static final ModConfigSpec.BooleanValue MISSILES_BREAK_BLOCKS = B
             .comment("Whether missiles destroy blocks")
             .define("missilesBreakBlocks", false);
