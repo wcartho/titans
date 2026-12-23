@@ -23,11 +23,13 @@ final class SwordMove {
     static final float STOWED = 1.12F;
     static final float DONE = 1.38F;
     /** Sword mode: a quick pull back, a very fast cut, a held beat where it lands, and a slow return to guard. */
-    static final float B_SWING = 0.14F;
-    static final float B_STRIKE = 0.20F;
-    static final float B_SWUNG = 0.26F;
-    static final float B_HOLD = 0.34F;
+    static final float B_SWING = 0.16F;
+    static final float B_STRIKE = 0.24F;
+    static final float B_SWUNG = 0.32F;
+    static final float B_HOLD = 0.44F;
     static final float B_END = 0.78F;
+    /** How far the torso coils for the cut and whips through it, degrees. */
+    static float TWIST_WIND = Float.parseFloat(System.getProperty("titans.twistWind", "72")), TWIST_THROUGH = Float.parseFloat(System.getProperty("titans.twistThrough", "84"));
     /** Where on the hilt the hand closes, in sword space. */
     static final Vector3f HILT = new Vector3f(0, -0.52F, 0);
     /** In sword mode both hands are choked up under the blade: the grip is the middle of the two fists. */
@@ -84,17 +86,40 @@ final class SwordMove {
      * Two hands on a heavy blade: it is held in front of the chest, not out at the side. Two guards that it settles into in turn, and the
      * block, with the broad face of the blade to the enemy.
      */
-    private static final Key[][] STANCE = {
-            // low ready, hands at the chest where both arms reach comfortably, the blade standing up and out ahead, an edge to the front
-            {key(0, 0.00F, 5.35F, 1.30F, 0.10F, 0.80F, 0.60F, 0.0F, -0.60F, 0.80F), key(0, -0.10F, 5.65F, 1.35F, 0.35F, 0.90F, 0.25F, 0.0F, -0.27F, 0.96F)},
-            {key(0, 0.00F, 5.45F, 2.05F, 0.10F, 0.80F, 0.60F, 0.0F, -0.60F, 0.80F), key(0, -0.10F, 5.75F, 2.10F, 0.35F, 0.90F, 0.25F, 0.0F, -0.27F, 0.96F)}};
-    /** The blade stands up in front of the chest, a little across the body, with the same grip as the guard so the wrists do not turn. */
+    private static final Key[][] STANCE = new Key[2][2];
+    /**
+     * The ready stance, outside and in the cockpit, for the cut that comes next from the right and from the left: hilt x, y, z, the
+     * direction of the blade, and its turn about its length. The blade points on ahead and up at the enemy, edge down, the way a sword is
+     * held in front of the body; the guard that leads into a cut from the right sits on the right and the other on the left.
+     */
+    static float[][][] STANCEP = {
+            {{-0.44F, 5.30F, 1.19F, 0.23F, 0.63F, 0.78F, 0F}, {0.13F, 5.05F, 1.22F, 0.13F, 0.67F, 0.59F, 1F}},
+            {{-0.45F, 5.09F, 1.79F, 0.11F, 0.76F, 0.67F, -27F}, {0.19F, 5.34F, 1.70F, 0.12F, 0.82F, 0.75F, 0F}}};
+
+    static {
+        rebuildStance();
+    }
+
+    static void rebuildStance() {
+        for (int seat = 0; seat < 2; seat++) {
+            for (int side = 0; side < 2; side++) {
+                float[] p = STANCEP[seat][side];
+                Key k = key(0, p[0], p[1], p[2], p[3], p[4], p[5], 0.0F, -0.80F, 0.60F);
+                k.turn.rotateY((float) Math.toRadians(p[6]));
+                STANCE[seat][side] = k;
+            }
+        }
+    }
+
+    /**
+     * The blade turns a quarter about its length from the guard so its broad face meets the blow, the way that the wrists turn easily.
+     */
     private static final Key[] BLOCK = new Key[2];
     /**
      * The block, in the cockpit and outside: hilt x, y, z, blade direction, and the turn of the blade about its length from the guard. The
      * broad face of the blade meets the blow. Tuned offline (RigPreview {@code tuneblock}) so that neither wrist bends far.
      */
-    static float[][] BLOCKP = {{0.43F, 5.95F, 1.05F, 0.03F, 0.98F, -0.10F, 62F}, {0.45F, 5.95F, 1.80F, -0.26F, 1.07F, 0.13F, 50F}};
+    static float[][] BLOCKP = {{0.83F, 5.95F, 1.45F, 0.86F, 1.19F, -0.16F, -48F}, {0.05F, 5.95F, 1.40F, 0.26F, 1.26F, 0.05F, -47F}};
 
     static {
         rebuildBlock();
@@ -130,10 +155,10 @@ final class SwordMove {
     static float[][][] TABLES = new float[4][][];
 
     static {
-        TABLES[0] = new float[][] {{0.08F, -0.50F, 6.01F, 0.79F, -35F, 25F, 41F}, {0.14F, -0.54F, 5.96F, 0.79F, -44F, 28F, 24F}, {0.17F, -0.41F, 5.73F, 1.06F, -12F, 37F, 4F}, {0.20F, -0.27F, 5.36F, 1.42F, 94F, 25F, -44F}, {0.23F, 0.10F, 5.31F, 1.48F, 138F, 27F, -56F}, {0.26F, 0.34F, 5.30F, 1.33F, 161F, 24F, -66F}, {0.34F, 0.33F, 5.38F, 1.20F, 173F, 16F, -78F}, {0.54F, 0.07F, 5.35F, 1.27F, 120F, 43F, -56F}};
-        TABLES[1] = new float[][] {{0.08F, -0.43F, 5.94F, 1.55F, -20F, 38F, 2F}, {0.14F, -0.50F, 6.15F, 1.51F, -46F, 22F, 39F}, {0.17F, -0.31F, 5.84F, 1.81F, 1F, 33F, -4F}, {0.20F, -0.04F, 5.60F, 2.13F, 73F, 38F, -16F}, {0.23F, 0.25F, 5.47F, 2.22F, 140F, 14F, -56F}, {0.26F, 0.45F, 5.44F, 2.11F, 162F, 0F, -67F}, {0.34F, 0.55F, 5.46F, 2.05F, 180F, 7F, -61F}, {0.54F, 0.24F, 5.51F, 2.06F, 118F, 32F, -51F}};
-        TABLES[2] = new float[][] {{0.08F, 0.33F, 5.99F, 0.76F, 182F, 42F, -84F}, {0.14F, 0.48F, 5.94F, 0.85F, 183F, 41F, -83F}, {0.17F, 0.35F, 5.57F, 1.12F, 166F, 12F, -90F}, {0.20F, -0.01F, 5.49F, 1.33F, 98F, 52F, -45F}, {0.23F, -0.19F, 5.37F, 1.45F, 75F, -18F, -78F}, {0.26F, -0.35F, 5.41F, 1.33F, 22F, 17F, -36F}, {0.34F, -0.51F, 5.31F, 1.29F, 12F, 17F, -58F}, {0.54F, -0.32F, 5.36F, 1.32F, 64F, 32F, -55F}};
-        TABLES[3] = new float[][] {{0.08F, 0.51F, 5.98F, 1.57F, 163F, 33F, -75F}, {0.14F, 0.46F, 5.96F, 1.59F, 171F, 19F, -73F}, {0.17F, 0.38F, 5.75F, 1.73F, 161F, -18F, -73F}, {0.20F, 0.07F, 5.69F, 2.09F, 87F, 27F, -47F}, {0.23F, -0.24F, 5.52F, 2.19F, 65F, 1F, -71F}, {0.26F, -0.46F, 5.48F, 2.09F, 24F, 29F, -43F}, {0.34F, -0.56F, 5.41F, 2.04F, 12F, 16F, -65F}, {0.54F, -0.26F, 5.50F, 2.05F, 63F, 22F, -61F}};
+        TABLES[0] = new float[][] {{0.08F, -0.36F, 5.80F, 1.17F, 37F, 49F, -38F}, {0.16F, -0.64F, 6.26F, 0.82F, -60F, 52F, 1F}, {0.20F, -0.52F, 6.02F, 1.04F, -18F, 54F, -9F}, {0.24F, -0.28F, 5.37F, 1.54F, 103F, 25F, -57F}, {0.28F, 0.31F, 5.30F, 1.44F, 123F, 44F, -37F}, {0.32F, -0.01F, 5.30F, 1.55F, 171F, 27F, -64F}, {0.42F, 0.30F, 5.30F, 1.28F, 172F, 35F, -63F}, {0.60F, 0.18F, 5.32F, 1.25F, 136F, 46F, -64F}};
+        TABLES[1] = new float[][] {{0.08F, -0.91F, 5.89F, 1.60F, 39F, 37F, -51F}, {0.16F, -2.25F, 6.27F, 1.07F, -72F, 69F, -45F}, {0.20F, -1.43F, 6.26F, 1.21F, -30F, 59F, -4F}, {0.24F, -0.34F, 5.37F, 2.13F, 101F, 24F, -55F}, {0.28F, 1.32F, 5.30F, 1.89F, 122F, 23F, -25F}, {0.32F, 2.42F, 5.30F, 1.19F, 181F, 12F, -8F}, {0.42F, 2.55F, 5.30F, 0.91F, 191F, 13F, -24F}, {0.60F, 0.96F, 5.31F, 1.58F, 144F, 30F, -64F}};
+        TABLES[2] = new float[][] {{0.08F, 0.38F, 5.79F, 1.12F, 131F, 88F, -38F}, {0.16F, 0.45F, 6.24F, 0.91F, 173F, 71F, -66F}, {0.20F, -0.06F, 6.02F, 0.99F, 140F, 102F, -75F}, {0.24F, 0.23F, 5.38F, 1.41F, 82F, 33F, -87F}, {0.28F, -0.21F, 5.30F, 1.68F, 44F, 6F, -71F}, {0.32F, -0.42F, 5.30F, 1.34F, 14F, 5F, -48F}, {0.42F, -0.45F, 5.31F, 1.28F, -12F, 16F, -80F}, {0.60F, -0.33F, 5.34F, 1.27F, 39F, 35F, -63F}};
+        TABLES[3] = new float[][] {{0.08F, 0.92F, 5.89F, 1.55F, 139F, 46F, -90F}, {0.16F, 1.41F, 6.06F, 1.34F, 200F, 78F, -55F}, {0.20F, 1.07F, 6.31F, 0.96F, 152F, 77F, -97F}, {0.24F, 0.34F, 5.55F, 1.69F, 80F, 39F, -110F}, {0.28F, -0.84F, 5.30F, 1.73F, 45F, 28F, -97F}, {0.32F, -1.03F, 5.40F, 1.56F, 6F, 26F, -80F}, {0.42F, -1.83F, 5.46F, 1.45F, -21F, 18F, -88F}, {0.60F, -0.98F, 5.34F, 1.62F, 37F, 30F, -79F}};
         rebuild();
     }
 
@@ -170,8 +195,8 @@ final class SwordMove {
 
     private static Key[] build(int kind, boolean seated) {
         // how the cut falls or climbs on the way: height gained or lost, and the lean of the blade
-        float[] rise = {0.55F, -0.5F, 0, 0.45F};
-        float[] lean = {14, -12, 0, 12};
+        float[] rise = {0.25F, -0.25F, 0, 0.2F};
+        float[] lean = {10, -10, 0, 8};
         float[][] table = TABLES[(kind % 2) * 2 + (seated ? 1 : 0)];
         Key[] keys = new Key[table.length + 2];
         keys[0] = at(STANCE[seated ? 1 : 0][kind % 2], 0);
@@ -343,10 +368,10 @@ final class SwordMove {
         }
         float wind = Xo16Rig.ease(t / B_SWING) * (1 - Xo16Rig.ease((t - B_SWING) / (B_SWUNG - B_SWING)));
         float through = Xo16Rig.ease((t - B_SWING) / (B_SWUNG - B_SWING)) * (1 - Xo16Rig.ease((t - B_HOLD) / (B_END - B_HOLD)));
-        return (Math.floorMod(count - 1, 2) == 0 ? 1 : -1) * (-52 * wind + 60 * through);
+        return (Math.floorMod(count - 1, 2) == 0 ? 1 : -1) * (-TWIST_WIND * wind + TWIST_THROUGH * through);
     }
 
     static float heavyBow(float t) {
-        return t < 0 ? 0 : 9 * Xo16Rig.ease((t - B_SWING) / 0.09F) * (1 - Xo16Rig.ease((t - B_HOLD) / (B_END - B_HOLD)));
+        return t < 0 ? 0 : 12 * Xo16Rig.ease((t - B_SWING) / 0.10F) * (1 - Xo16Rig.ease((t - B_HOLD) / (B_END - B_HOLD)));
     }
 }

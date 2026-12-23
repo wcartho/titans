@@ -41,7 +41,7 @@ public final class Arsenal {
 
     /** Sword mode: the blade is already in the hand, so the cut starts at once, lands hard and takes its time coming back. */
     public static final int BLADE_STROKE_TICKS = 16;
-    public static final int BLADE_STRIKE_TICK = 4;
+    public static final int BLADE_STRIKE_TICK = 5;
     public static final int BLADE_COOLDOWN = 5;
     /** Drawing or sheathing, before the blade can cut or the gun can fire. */
     public static final int BLADE_DRAW_TICKS = 8;

@@ -205,3 +205,10 @@ Not checked: sounds by ear, real multiplayer, shader packs switched on, the inst
 - Block: broad face to the enemy (`SwordMove.BLOCKP`, tuned with `RigPreview tuneblock`); a blow on it knocks the blade and rings out (`PARRY_AT`/`PARRY_SIDE`, `SwordMove.kicked`, camera kick).
 - World damage (`entity/Wreckage`): the sword cuts soft blocks (hardness <= 3.5) in its arc and fells trees; XO-16 rounds crack soft blocks (<= 2.5) and break them. Config `swordBreaksBlocks`, `gunBreaksBlocks`; needs mobGriefing; respects spawn protection.
 - Not yet looked at in the real game.
+
+## Sword pass 5 (wide slash, sword-like idle, block turn reversed)
+- Cuts are one big arc: wind-up with the blade high over the shoulder, diagonal slash across the body, follow-through; torso twist 72/84 degrees outside; in the cockpit the hands start far off to the right and finish far off to the left, off screen. Timing B_SWING .16, B_STRIKE .24 (server tick 5), B_SWUNG .32.
+- Idle: blade points on ahead and up at the enemy, edge down, no longer standing up in front of the belly (`SwordMove.STANCEP`, tuned with `tunestance`).
+- Block: the turn into it is reversed (negative roll) and the face still meets the blow.
+- Offline tuning is now parallel: `/tmp/.../par.sh` runs one `tunecut` per table and seed (`-Dtable -Dseed`).
+- Fixed a class-init ordering bug (twist constants were read as 0 while the tables were built).
