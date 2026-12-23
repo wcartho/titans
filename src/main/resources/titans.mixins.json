@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "com.titans.mixin",
+  "mixins": [],
+  "client": [
+    "CameraMixin",
+    "GameRendererMixin",
+    "PlayerModelMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "minVersion": "0.8"
+}

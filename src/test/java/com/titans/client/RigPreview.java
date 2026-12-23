@@ -1,0 +1,666 @@
+package com.titans.client;
+
+import com.titans.engine.anim.Pose;
+import com.titans.engine.gltf.GltfLoader;
+import com.titans.engine.gltf.GltfModel;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import javax.imageio.ImageIO;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+/** Draws contact sheets of {@link TitanRig} poses without the game. Usage: RigPreview models-dir out-dir [scene...] */
+public final class RigPreview {
+    static int W = 420, H = 460;
+    static final int SS = 2;
+    static boolean seat;
+    static GltfModel titan, gun, sword;
+    static int[][] st, ss;
+    static Matrix4f[] swordJoints;
+    static int[][] tt, gt;
+    static int[][] ts, gs;
+
+    public static void main(String[] a) throws Exception {
+        titan = GltfLoader.load(Files.readAllBytes(Path.of(a[0], "titan.glb")), null);
+        gun = GltfLoader.load(Files.readAllBytes(Path.of(a[0], "xo16.glb")), null);
+        tt = new int[titan.images.size()][]; ts = new int[tt.length][2]; tex(titan, tt, ts);
+        gt = new int[gun.images.size()][]; gs = new int[gt.length][2]; tex(gun, gt, gs);
+        sword = GltfLoader.load(Files.readAllBytes(Path.of(a[0], "sword.glb")), null);
+        st = new int[1][]; ss = new int[1][2]; tex(sword, st, ss);
+        swordJoints = Pose.skinMatrices(sword, 0, Pose.bind(sword).globals(sword, null), null);
+        TitanRig rig = new TitanRig(titan);
+        gunRig = new Xo16Rig(gun);
+        for (String n : new String[] {"def_c_bolt", "def_c_handle_3", "def_c_handle_4", "def_c_handle_5", "def_c_magazine"}) {
+            if (a[2].equals("capture")) System.out.println(n + gunRig.at(n));
+        }
+        if (a[2].equals("reach")) {
+            for (String n : new String[] {"idle", "sprint", "walk"}) {
+                seat = false;
+                TitanRig.Input in = scene(n, 0.3F);
+                rig.pose(in, null);
+                Matrix4f inv = rig.gunMatrix.invert(new Matrix4f());
+                Vector3f w = inv.transformPosition(rig.at(titan.nodeByName.get("def_l_wrist"))), e = inv.transformPosition(rig.at(titan.nodeByName.get("def_l_elbow")));
+                Vector3f sh = inv.transformPosition(rig.at(titan.nodeByName.get("def_l_shoulder")));
+                System.out.println(n + " wrist " + w + " wanted " + Xo16Rig.CRADLE.wrist + " forearm " + new Vector3f(w).sub(e).normalize() + " shoulder " + sh + " wrist-shoulder " + w.distance(sh));
+            }
+            return;
+        }
+        if (a[2].equals("capture")) {
+            TitanRig.Input in = scene("idle", 0);
+            in.external = 1;
+            rig.pose(in, null);
+            Matrix4f inv = rig.gunMatrix.invert(new Matrix4f());
+            for (String w : new String[] {"def_r_wrist", "def_l_wrist"}) {
+                Matrix4f m = new Matrix4f(inv).mul(rig.globals[titan.nodeByName.get(w)]);
+                System.out.println(w + " " + m.getTranslation(new Vector3f()) + " " + m.getNormalizedRotation(new org.joml.Quaternionf()));
+            }
+            return;
+        }
+        if (a[2].equals("plan")) {
+            plan(new File(a[1], "plan.png"));
+            return;
+        }
+        if (a[2].equals("fit")) {
+            fit(rig);
+            return;
+        }
+        if (a[2].equals("speed")) {
+            for (int round = 0; round < 4; round++) {
+                long t = System.nanoTime();
+                float sum = 0;
+                for (int i = 0; i < 2000; i++) {
+                    seat = false;
+                    TitanRig.Input in = scene("walk", i / 200F);
+                    rig.pose(in, gunRig);
+                    sum += rig.skin(in)[5].m30();
+                }
+                System.out.printf("pose %.3f ms (%f)%n", (System.nanoTime() - t) / 2000 / 1e6, sum);
+            }
+            return;
+        }
+        if (a[2].equals("measure")) {
+            seat = !(a.length > 3);
+            measure(rig);
+            return;
+        }
+        for (int i = 2; i < a.length; i++) {
+            String[] q = a[i].split(":");
+            gunView = null;
+            if (q[0].startsWith("at@")) { // at@ex,ey,ez,lx,ly,lz,fov@scene@from@to@name: a camera in torso-rest model space
+                String[] g = a[i].split("@");
+                String[] c = g[1].split(",");
+                worldView = new float[7];
+                for (int k = 0; k < 7; k++) worldView[k] = Float.parseFloat(c[k]);
+                W = 640; H = 460; seat = false;
+                from = Float.parseFloat(g[3]); to = Float.parseFloat(g[4]);
+                sheet(rig, g[2], 0, new File(a[1], g[5] + ".png"));
+                worldView = null;
+                continue;
+            }
+            if (q[0].startsWith("gun@")) { // gun@ex,ey,ez,lx,ly,lz,fov@t0@t1 (seconds of the reload; -1 = not reloading)
+                String[] g = a[i].split("@");
+                String[] c = g[1].split(",");
+                gunView = new float[7];
+                for (int k = 0; k < 7; k++) gunView[k] = Float.parseFloat(c[k]);
+                W = 640; H = 460; seat = true;
+                from = Float.parseFloat(g[2]); to = Float.parseFloat(g[3]);
+                sheet(rig, from < 0 ? "idle" : "reload", 0, new File(a[1], g[4] + ".png"));
+                continue;
+            }
+            seat = q[0].startsWith("seat");
+            if (seat) { W = 960; H = 600; q[0] = q[0].substring(4); }
+            float f0 = 0.15F, t0 = 2.6F;
+            if ((q[0].startsWith("reload") || q[0].startsWith("sword") || q[0].startsWith("blade")) && q.length > 2 && seat) { from = Float.parseFloat(q[1]); to = Float.parseFloat(q[2]); q = new String[] {q[0]}; f0 = from; t0 = to; }
+            if (!seat && q[0].equals("sword")) { f0 = 0.05F; t0 = 0.75F; }
+            if (q[0].startsWith("blade")) { f0 = 0.0F; t0 = 0.78F; }
+            from = f0; to = t0;
+            if (!seat) { W = 420; H = 460; }
+            fov = q.length > 2 ? Float.parseFloat(q[2]) : 37;
+            lookY = q.length > 3 ? Float.parseFloat(q[3]) : 3.95F;
+            sheet(rig, q[0], q.length > 1 ? Float.parseFloat(q[1]) : 90, new File(a[1], a[i].replace(':', '_') + ".png"));
+        }
+    }
+
+    /** The gun alone, square on from left, right and below, with a 10 cm grid in gun space. */
+    static void plan(File out) throws Exception {
+        W = 1000; H = 420; gunView = null; seat = false;
+        gunRig.animate(0, 0, 40, 0, false, -1);
+        BufferedImage img = new BufferedImage(W, H * 3, BufferedImage.TYPE_INT_RGB);
+        for (int v = 0; v < 3; v++) {
+            depth = new float[W * SS * H * SS]; color = new int[W * SS * H * SS];
+            java.util.Arrays.fill(depth, Float.POSITIVE_INFINITY); java.util.Arrays.fill(color, 0x9FB6D0);
+            // orthographic look: a very long lens. x of the picture is z of the gun: -1.3 .. 3.5
+            float cz = 1.1F, half = 1.0F;
+            Vector3f eye = v == 0 ? new Vector3f(60, 0.05F, cz) : v == 1 ? new Vector3f(-60, 0.05F, cz) : new Vector3f(0, -60, cz);
+            Vector3f at = v == 2 ? new Vector3f(0, 0, cz) : new Vector3f(0, 0.05F, cz);
+            Matrix4f cam = new Matrix4f().perspective((float) (2 * Math.atan(half / 60)), (float) W / H, 40, 80).lookAt(eye, at, v == 2 ? new Vector3f(1, 0, 0) : new Vector3f(0, 1, 0));
+            mesh(cam, gun, gunRig.joints, new Matrix4f(), gt, gs);
+            int[] px = new int[W * H];
+            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) px[y * W + x] = color[y * SS * W * SS + x * SS];
+            img.getRaster().setDataElements(0, v * H, W, H, px);
+            java.awt.Graphics2D g = img.createGraphics();
+            g.setFont(new java.awt.Font("SansSerif", 0, 11));
+            for (int i = -14; i <= 36; i++) {
+                float z = i / 10F, sx = W / 2F + (v == 0 ? -1 : v == 1 ? 1 : 1) * (z - cz) / half * H / 2F * (v == 2 ? -1 : 1);
+                if (v == 2) sx = W / 2F - (z - cz) / half * H / 2F;
+                g.setColor(i % 5 == 0 ? new java.awt.Color(255, 60, 60, 170) : new java.awt.Color(255, 255, 255, 45));
+                g.drawLine((int) sx, v * H, (int) sx, v * H + H);
+                if (i % 5 == 0) { g.setColor(java.awt.Color.RED); g.drawString("z" + z, (int) sx + 2, v * H + 12); }
+            }
+            for (int i = -10; i <= 10; i++) {
+                float y = i / 10F, c = v == 2 ? 0 : 0.05F, sy = v * H + H / 2F - (y - c) / half * H / 2F;
+                g.setColor(i % 5 == 0 ? new java.awt.Color(255, 60, 60, 170) : new java.awt.Color(255, 255, 255, 45));
+                g.drawLine(0, (int) sy, W, (int) sy);
+                if (i % 5 == 0) { g.setColor(java.awt.Color.RED); g.drawString((v == 2 ? "x" : "y") + y, 2, (int) sy - 2); }
+            }
+        }
+        ImageIO.write(img, "png", out);
+    }
+
+    static final String[] FINGER = {"Index", "Mid", "Ring", "Thumb"};
+    static final float FLESH = 0.075F;
+
+    static float[] triangles; // gun surface at rest, gun space
+
+    static float surface(Vector3f p) {
+        if (triangles == null) {
+            gunRig.animate(0, 0, 40, 0, false, -1);
+            GltfModel gun = swordField ? sword : RigPreview.gun;
+            Matrix4f[] joints = swordField ? swordJoints : gunRig.joints;
+            java.util.ArrayList<float[]> parts = new java.util.ArrayList<>();
+            int n = 0;
+            for (int root : gun.rootNodes) {
+                int mesh = gun.nodes.get(root).mesh;
+                if (mesh < 0) continue;
+                for (GltfModel.Primitive g : gun.meshes.get(mesh).primitives) {
+                    float[] t = new float[g.indices.length * 3];
+                    for (int i = 0; i < g.indices.length; i++) {
+                        Vector3f v = Pose.skinPosition(g, g.indices[i], joints, new Vector3f());
+                        t[i * 3] = v.x; t[i * 3 + 1] = v.y; t[i * 3 + 2] = v.z;
+                    }
+                    parts.add(t);
+                    n += t.length;
+                }
+            }
+            triangles = new float[n];
+            int at = 0;
+            for (float[] t : parts) { System.arraycopy(t, 0, triangles, at, t.length); at += t.length; }
+        }
+        float best = 9;
+        for (int i = 0; i < triangles.length; i += 9) {
+            float[] t = triangles;
+            float lx = Math.min(t[i], Math.min(t[i + 3], t[i + 6])) - best, hx = Math.max(t[i], Math.max(t[i + 3], t[i + 6])) + best;
+            if (p.x < lx || p.x > hx) continue;
+            float lz = Math.min(t[i + 2], Math.min(t[i + 5], t[i + 8])) - best, hz = Math.max(t[i + 2], Math.max(t[i + 5], t[i + 8])) + best;
+            if (p.z < lz || p.z > hz) continue;
+            Vector3f q = new Vector3f();
+            org.joml.Intersectionf.findClosestPointOnTriangle(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], t[i + 6], t[i + 7], t[i + 8], p.x, p.y, p.z, q);
+            best = Math.min(best, q.distance(p));
+        }
+        return best;
+    }
+
+    // ---- signed distance to the gun on a grid; negative inside
+    static final float CELL = 0.025F;
+    static final float[] LOW = {-0.75F, -1.15F, -1.6F};
+    static final int[] N = {82, 92, 200};
+    static float[] field;
+    static boolean swordField;
+
+    static void buildField() throws Exception {
+        java.nio.file.Path cache = Path.of(System.getProperty("java.io.tmpdir"), swordField ? "sword.sdf" : "xo16.sdf");
+        int total = N[0] * N[1] * N[2];
+        field = new float[total];
+        if (Files.exists(cache) && Files.size(cache) == total * 4L) {
+            java.nio.ByteBuffer.wrap(Files.readAllBytes(cache)).asFloatBuffer().get(field);
+            return;
+        }
+        surface(new Vector3f());
+        java.util.stream.IntStream.range(0, total).parallel().forEach(i -> field[i] = surface(new Vector3f(
+                LOW[0] + (i % N[0]) * CELL, LOW[1] + (i / N[0] % N[1]) * CELL, LOW[2] + (i / N[0] / N[1]) * CELL)));
+        // whatever cannot be reached from outside without crossing the surface is inside
+        boolean[] open = new boolean[total];
+        java.util.ArrayDeque<Integer> queue = new java.util.ArrayDeque<>();
+        queue.add(0); open[0] = true;
+        int[] step = {1, -1, N[0], -N[0], N[0] * N[1], -N[0] * N[1]};
+        while (!queue.isEmpty()) {
+            int c = queue.poll(), x = c % N[0];
+            for (int d = 0; d < 6; d++) {
+                int n = c + step[d];
+                if (n < 0 || n >= total || open[n] || d == 0 && x == N[0] - 1 || d == 1 && x == 0 || field[n] < CELL * 0.72F) continue;
+                open[n] = true;
+                queue.add(n);
+            }
+        }
+        // cells hugging the surface from outside belong outside
+        for (int c = 0; c < total; c++) {
+            if (open[c]) continue;
+            boolean edge = false;
+            if (field[c] < CELL * 0.72F) for (int st : step) edge |= c + st >= 0 && c + st < total && open[c + st];
+            if (!edge) field[c] = -field[c];
+        }
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(total * 4);
+        b.asFloatBuffer().put(field);
+        Files.write(cache, b.array());
+    }
+
+    static float sdf(Vector3f p) {
+        float x = (p.x - LOW[0]) / CELL, y = (p.y - LOW[1]) / CELL, z = (p.z - LOW[2]) / CELL;
+        int i = (int) x, j = (int) y, k = (int) z;
+        if (x < 0 || y < 0 || z < 0 || i >= N[0] - 1 || j >= N[1] - 1 || k >= N[2] - 1) return 1;
+        x -= i; y -= j; z -= k;
+        int c = i + N[0] * (j + N[1] * k), ny = N[0], nz = N[0] * N[1];
+        float a = (field[c] * (1 - x) + field[c + 1] * x) * (1 - y) + (field[c + ny] * (1 - x) + field[c + ny + 1] * x) * y;
+        float b = (field[c + nz] * (1 - x) + field[c + nz + 1] * x) * (1 - y) + (field[c + nz + ny] * (1 - x) + field[c + nz + ny + 1] * x) * y;
+        return a * (1 - z) + b * z;
+    }
+
+    static Matrix4f local(String node, float degrees) {
+        int n = titan.nodeByName.get(node);
+        TitanRig r = fitting;
+        return new Matrix4f().translationRotateScale(r.idlePose.translation[n],
+                new org.joml.Quaternionf(r.idlePose.rotation[n]).rotateZ((float) Math.toRadians(degrees)), r.idlePose.scale[n]);
+    }
+
+    static TitanRig fitting;
+    static Matrix4f[][] knuckle = new Matrix4f[2][15];
+
+    /** Joints of one finger and its tip, in gun space. */
+    static void finger(Matrix4f hand, int side, int f, float[] curl, int at, Vector3f[] p) {
+        Matrix4f m = new Matrix4f(hand);
+        if (f == 2) m.mul(knuckle[side][12]);
+        for (int j = 0; j < 3; j++) {
+            m.mul(knuckle[side][f * 3 + j]).rotateZ((float) Math.toRadians((f == 3 ? 1 : -1) * curl[at + j]));
+            m.getTranslation(p[j]);
+        }
+        m.transformPosition(p[3].set(0.19F, 0, 0));
+    }
+
+    static float gap(Matrix4f hand, int side, int f, int from, float[] curl, int at, Vector3f[] p, Vector3f q) {
+        finger(hand, side, f, curl, at, p);
+        float best = 9;
+        for (int j = from; j < 3; j++) for (float t = 0.2F; t <= 1; t += 0.2F) best = Math.min(best, sdf(p[j].lerp(p[j + 1], t, q)));
+        return best;
+    }
+
+    static final float[] MOST = {80, 100, 75}, MOST_THUMB = {50, 50, 45};
+
+    /** Closes the fingers until each knuckle is stopped by the gun. Returns how good a hold it is (higher is better). */
+    static float close(Matrix4f hand, int side, float[] curls, Vector3f trigger) {
+        Vector3f[] p = {new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f()};
+        Vector3f q = new Vector3f();
+        float score = 0;
+        float back = side == 0 ? -1 : 1; // the palm looks along -Y on the left hand, +Y on the right
+        // palm: rests on the surface, a palm's thickness away, never sunk in
+        float rest = 0;
+        for (float x = 0.12F; x <= 0.73F; x += 0.12F) for (float z = -0.24F; z <= 0.25F; z += 0.12F) {
+            float d = sdf(hand.transformPosition(q.set(x, 0, z)));
+            if (d < 0.11F) score -= (0.11F - d) * 30;
+            rest += Math.max(0, 1 - Math.abs(d - 0.13F) / 0.10F);
+        }
+        score += rest * 0.25F;
+        for (float x = -0.35F; x <= 0; x += 0.1F) { // cuff and wrist stay clear
+            float d = sdf(hand.transformPosition(q.set(x, 0, 0)));
+            if (d < 0.24F) score -= (0.24F - d) * 12;
+        }
+        for (int f = 0; f < 4; f++) {
+            int at = f * 3;
+            curls[at] = curls[at + 1] = curls[at + 2] = 0;
+            float start = gap(hand, side, f, 0, curls, at, p, q);
+            if (start < FLESH) score -= (FLESH - start) * 40;
+            if (f == 0 && trigger != null) {
+                float best = -99;
+                float[] c = new float[3], keep = new float[3];
+                for (c[0] = 0; c[0] <= 60; c[0] += 6) for (c[1] = 0; c[1] <= 90; c[1] += 6) for (c[2] = 0; c[2] <= 50; c[2] += 10) {
+                    float g = gap(hand, side, 0, 0, c, 0, p, q);
+                    float v = -p[3].distance(trigger) * 8 - Math.max(0, FLESH * 0.8F - g) * 30;
+                    if (v > best) { best = v; System.arraycopy(c, 0, keep, 0, 3); }
+                }
+                System.arraycopy(keep, 0, curls, 0, 3);
+                score += best;
+                continue;
+            }
+            int touching = 0;
+            for (int k = 0; k < 3; k++) {
+                float max = f == 3 ? MOST_THUMB[k] : MOST[k];
+                while (curls[at + k] < max && gap(hand, side, f, k, curls, at, p, q) > FLESH) curls[at + k] += 2;
+            }
+            for (int k = 0; k < 3; k++) {
+                float g = 9;
+                finger(hand, side, f, curls, at, p);
+                for (float t = 0.2F; t <= 1; t += 0.2F) g = Math.min(g, sdf(p[k].lerp(p[k + 1], t, q)));
+                if (g < FLESH + 0.04F) touching++;
+                if (g < FLESH - 0.03F) score -= 1.2F;
+            }
+            score += touching * (f == 3 ? 0.4F : 0.8F);
+            float sum = curls[at] + curls[at + 1] + curls[at + 2];
+            if (f < 3) score += Math.min(sum, 130) / 130; // a wrap holds better than a flat touch
+            if (curls[at + 1] < 8 && curls[at + 2] > 50) score -= 0.6F; // no hooked last joint on a straight finger
+        }
+        // neighbouring fingers close alike
+        for (int k = 0; k < 3; k++) score -= Math.abs(curls[3 + k] - curls[6 + k]) * 0.008F;
+        return score;
+    }
+
+    /** Settles a hand near a starting guess and prints it ready to paste. fingers and out-of-the-back are gun-space directions. */
+    static void settle(String name, int side, Vector3f wrist, Vector3f fingers, Vector3f back, float roam, float tilt, Vector3f trigger) {
+        org.joml.Quaternionf guess = frameOf(fingers, back, side);
+        java.util.Random random = new java.util.Random(7);
+        int chains = 12;
+        Object[] best = java.util.stream.IntStream.range(0, chains).parallel().mapToObj(c -> {
+            java.util.Random r = new java.util.Random(100 + c);
+            Vector3f w = new Vector3f(wrist);
+            org.joml.Quaternionf q = new org.joml.Quaternionf(guess);
+            float[] curls = new float[12];
+            float score = close(new Matrix4f().translationRotate(w, q), side, curls, trigger) ;
+            float[] keep = curls.clone();
+            for (int i = 0; i < 1500; i++) {
+                float s = (float) Math.pow(1 - i / 1500.0, 1.5) + 0.03F;
+                Vector3f w2 = new Vector3f(w).add((float) r.nextGaussian() * roam * 0.35F * s, (float) r.nextGaussian() * roam * 0.35F * s, (float) r.nextGaussian() * roam * 0.35F * s);
+                org.joml.Quaternionf q2 = new org.joml.Quaternionf().rotationXYZ((float) r.nextGaussian() * tilt * 0.3F * s, (float) r.nextGaussian() * tilt * 0.3F * s, (float) r.nextGaussian() * tilt * 0.3F * s).mul(q);
+                float turned = 2 * (float) Math.acos(Math.min(1, Math.abs(q2.dot(guess))));
+                float v = close(new Matrix4f().translationRotate(w2, q2), side, curls, trigger)
+                        - Math.max(0, w2.distance(wrist) - roam) * 40 - w2.distance(wrist) * 1.0F - Math.max(0, turned - tilt) * 40 - turned * 1.0F;
+                if (v > score) { score = v; w = w2; q = q2; keep = curls.clone(); }
+            }
+            return new Object[] {score, w, q, keep};
+        }).max(java.util.Comparator.comparing(o -> (Float) o[0])).get();
+        Vector3f w = (Vector3f) best[1];
+        org.joml.Quaternionf q = (org.joml.Quaternionf) best[2];
+        float[] k = (float[]) best[3];
+        StringBuilder text = new StringBuilder(String.format("%s score %.2f: new Vector3f(%.3fF, %.3fF, %.3fF), new Quaternionf(%.4fF, %.4fF, %.4fF, %.4fF), {", name, (Float) best[0], w.x, w.y, w.z, q.x, q.y, q.z, q.w));
+        for (float c : k) text.append(String.format("%.0f, ", c));
+        text.append("} gaps");
+        Vector3f[] p = {new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f()};
+        for (int f = 0; f < 4; f++) text.append(String.format(" %.3f", gap(new Matrix4f().translationRotate(w, q), side, f, 0, k, f * 3, p, new Vector3f())));
+        System.out.println(text);
+    }
+
+    static org.joml.Quaternionf frameOf(Vector3f fingers, Vector3f back, int side) {
+        Vector3f x = new Vector3f(fingers).normalize();
+        Vector3f y = new Vector3f(back).mul(side == 0 ? 1 : -1);
+        y.fma(-y.dot(x), x).normalize();
+        return new org.joml.Quaternionf().setFromNormalized(new org.joml.Matrix3f(x, y, new Vector3f(x).cross(y)));
+    }
+
+    static String only = System.getProperty("only");
+
+    static void fit(TitanRig rig) throws Exception {
+        fitting = rig;
+        for (int side = 0; side < 2; side++) {
+            String n = "def_" + (side == 0 ? "l" : "r") + "_fin";
+            for (int f = 0; f < 4; f++) for (int j = 0; j < 3; j++) knuckle[side][f * 3 + j] = local(n + FINGER[f] + (char) ('A' + j), 0);
+            knuckle[side][12] = local(n + "RingCarpal", 0);
+        }
+        if ("twohand".equals(only)) {
+            swordField = true;
+            buildField();
+            float[][] guesses = { // fingers xyz, back xyz
+                    {0, 0, 1, -1, 0, 0}, {0, 0, -1, -1, 0, 0}, {0, 0, 1, 1, 0, 0}, {0, 0, -1, 1, 0, 0},
+                    {1, 0, 0, 0, 0, 1}, {1, 0, 0, 0, 0, -1}, {-1, 0, 0, 0, 0, 1}, {-1, 0, 0, 0, 0, -1}};
+            for (int side = 1; side >= 0; side--) {
+                float y = side == 1 ? -0.27F : -0.55F;
+                for (int g = 0; g < guesses.length; g++) {
+                    float[] c = guesses[g];
+                    Vector3f at = new Vector3f(0, y, -0.03F).sub(c[0] * 0.5F, 0, c[2] * 0.5F);
+                    settle((side == 1 ? "RIGHT" : "LEFT") + g, side, at, new Vector3f(c[0], c[1], c[2]), new Vector3f(c[3], c[4], c[5]), 0.09F, 0.5F, null);
+                }
+            }
+            return;
+        }
+        if ("hilt".equals(only)) {
+            swordField = true;
+            buildField();
+            settle("HILT", 1, new Vector3f(-0.22F, -0.52F, -0.52F), new Vector3f(0, 0, 1), new Vector3f(-1, 0, 0), 0.25F, 0.4F, null);
+            return;
+        }
+        long t = System.nanoTime();
+        buildField();
+        System.out.printf("field %.1fs, inside receiver %.2f, open air %.2f%n", (System.nanoTime() - t) / 1e9, sdf(new Vector3f(0, 0.4F, 0)), sdf(new Vector3f(0, -0.1F, 0.6F)));
+        if (only != null) {
+            settle("CRADLE", 0, new Vector3f(0.95F, -0.74F, 1.02F), new Vector3f(-0.93F, -0.12F, 0.30F), new Vector3f(-0.12F, -0.98F, -0.05F), 0.22F, 0.45F, null);
+            return;
+        }
+        settle("RIGHT", 1, new Vector3f(-0.32F, 0.02F, -0.44F), new Vector3f(0.05F, -0.38F, 0.92F), new Vector3f(-1, 0, 0), 0.22F, 0.5F, new Vector3f(-0.02F, -0.03F, 0.53F));
+        settle("SUPPORT", 0, new Vector3f(0.62F, -0.24F, 2.55F), new Vector3f(-1, 0.05F, 0.05F), new Vector3f(0, -1, 0), 0.25F, 0.5F, null);
+        settle("ON_DRUM", 0, new Vector3f(0.98F, -0.86F, 1.50F), new Vector3f(-0.96F, 0.02F, 0.20F), new Vector3f(0.10F, -0.98F, 0.1F), 0.25F, 0.5F, null);
+        settle("ON_LEVER", 0, new Vector3f(0.36F, -0.08F, -0.78F), new Vector3f(-0.05F, 0.98F, 0.12F), new Vector3f(1, 0.05F, 0), 0.25F, 0.5F, null);
+        settle("CRADLE", 0, new Vector3f(0.95F, -0.74F, 1.02F), new Vector3f(-0.93F, -0.12F, 0.30F), new Vector3f(-0.12F, -0.98F, -0.05F), 0.22F, 0.45F, null);
+        settle("FRONT_LEVER", 0, new Vector3f(0.40F, 0.05F, 0.80F), new Vector3f(-0.05F, 0.98F, 0.12F), new Vector3f(1, 0.05F, 0), 0.25F, 0.5F, null);
+    }
+
+    /** Smoothness and comfort of the arms through a reload seen from the seat: turn rates, wrist bend, forearm twist. */
+    static void measure(TitanRig rig) {
+        String[] names = {"def_l_shoulder", "def_l_elbow", "def_l_wrist", "def_r_shoulder", "def_r_elbow", "def_r_wrist"};
+        org.joml.Quaternionf[] last = new org.joml.Quaternionf[names.length];
+        for (float t = 0; t < 3; t += 0.01F) {
+            TitanRig.Input in = scene("idle", 0);
+            if (Boolean.getBoolean("stroke")) {
+                in.swordSeconds = t;
+            } else {
+                in.reloadSeconds = t;
+                in.reloadBlend = TitanRigEase(t);
+            }
+            gunRig.external = in.external;
+            gunRig.animate(0, 0, 40, 0, false, in.reloadSeconds);
+            rig.pose(in, gunRig);
+            StringBuilder line = new StringBuilder(String.format("%.2f", t));
+            float worst = 0;
+            for (int i = 0; i < names.length; i++) {
+                int n = titan.nodeByName.get(names[i]);
+                org.joml.Quaternionf q = rig.globals[n].getNormalizedRotation(new org.joml.Quaternionf());
+                float rate = last[i] == null ? 0 : (float) Math.toDegrees(2 * Math.acos(Math.min(1, Math.abs(q.dot(last[i])))));
+                last[i] = q;
+                worst = Math.max(worst, rate);
+                line.append(String.format(" %5.1f", rate));
+            }
+            Vector3f e = rig.at(titan.nodeByName.get("def_l_elbow")), w = rig.at(titan.nodeByName.get("def_l_wrist"));
+            Vector3f f = new Vector3f(w).sub(e).normalize(), h = last[2].transform(new Vector3f(1, 0, 0));
+            line.append(String.format("  | bend %4.0f  twist %4.0f  right twist %4.0f", Math.toDegrees(Math.acos(Math.clamp(f.dot(h), -1F, 1F))), Math.toDegrees(rig.leftArm.twist), Math.toDegrees(rig.rightArm.twist)));
+            if (worst > 7 || Math.round(t * 100) % 10 == 0) System.out.println(line + (worst > 7 ? "  <<<" : ""));
+        }
+    }
+
+    static void tex(GltfModel m, int[][] out, int[][] size) throws Exception {
+        for (int i = 0; i < out.length; i++) {
+            BufferedImage b = ImageIO.read(new ByteArrayInputStream(m.images.get(i).data));
+            size[i][0] = b.getWidth(); size[i][1] = b.getHeight();
+            out[i] = b.getRGB(0, 0, b.getWidth(), b.getHeight(), null, 0, b.getWidth());
+        }
+    }
+
+    static TitanRig.Input scene(String name, float f) {
+        TitanRig.Input in = new TitanRig.Input();
+        in.hasGun = true;
+        in.occupied = true;
+        if (seat) { in.external = 0; }
+        in.ready = 1;
+        in.age = f * 188;
+        float g = f * 2 * (float) Math.PI;
+        if (name.startsWith("low")) { in.ready = 0; in.occupied = false; name = name.substring(3); }
+        switch (name) {
+            case "walk" -> { in.gait = g; in.gaitAmount = 1; in.moveZ = 1; in.stride = 2.6F * 1.28F; }
+            case "sprint" -> { in.gait = g; in.gaitAmount = 1; in.moveZ = 1; in.run = 1; in.sprint = 1; in.stride = 2.6F * 1.45F; }
+            case "back" -> { in.gait = g; in.gaitAmount = 1; in.moveZ = -1; in.stride = 2.2F; }
+            case "left" -> { in.gait = g; in.gaitAmount = 1; in.hipYaw = 35; in.moveX = 1; in.stride = 1.75F; }
+            case "right" -> { in.gait = g; in.gaitAmount = 1; in.hipYaw = -35; in.moveX = -1; in.stride = 1.75F; }
+            case "turn" -> { in.gait = g; in.gaitAmount = 0.6F; }
+            case "dash" -> { in.dash = f; in.dashZ = 1; }
+            case "dashside" -> { in.dash = f; in.dashX = 1; }
+            case "air" -> in.air = f;
+            case "land" -> in.crouch = 0.9F * (float) Math.sin(Math.PI * f);
+            case "reload" -> { in.reloadSeconds = from + (to - from) * f; in.reloadBlend = TitanRigEase(in.reloadSeconds); }
+            case "sword" -> in.swordSeconds = from + (to - from) * f;
+            case "blade" -> { in.blade = 1; in.bladeKind = Integer.getInteger("kind", 1); in.swordSeconds = from + (to - from) * f; }
+            case "guard" -> { in.blade = 1; in.guard = f; in.bladeKind = Integer.getInteger("kind", 1); }
+            case "draw" -> in.blade = f;
+            case "pod" -> { in.podRaised = Math.min(1, f * 1.6F); in.podOpen = Math.clamp(f * 2.4F - 1.3F, 0F, 1F); }
+            case "kneel" -> { in.kneel = f; in.occupied = false; }
+            case "collapse" -> { in.collapse = f; in.ready = 1 - f; }
+            case "act" -> { in.act = Integer.getInteger("act", 4); in.actSeconds = f * IdleActs.length(in.act); in.occupied = false; }
+            case "vortex" -> in.vortex = f;
+            case "fire" -> { in.trigger = 1; in.kick = 0.05F * f; }
+            case "aim" -> in.aimPitch = -40 + 80 * f;
+            case "twist" -> in.torsoTwist = -55 + 110 * f;
+            default -> { }
+        }
+        return in;
+    }
+
+    static void sheet(TitanRig rig, String name, float view, File out) throws Exception {
+        int n = 8, cols = 4;
+        BufferedImage img = new BufferedImage(W * cols, H * 2, BufferedImage.TYPE_INT_RGB);
+        for (int k = 0; k < n; k++) {
+            TitanRig.Input in = scene(name, k / (float) (n - (name.matches("dash.*|air|land|aim|twist|reload|sword|blade|guard|draw|pod|vortex|kneel|collapse|act") ? 1 : 0)));
+            gunRig.external = in.external;
+            float lag = Boolean.getBoolean("feed") ? 1 - k / 8F : 0;
+            gunRig.animate(1 - lag, lag, Integer.getInteger("rounds", 40), 0, false, in.reloadSeconds);
+            rig.pose(in, gunRig);
+            Matrix4f[] joints = rig.skin(in);
+            img.getRaster().setDataElements((k % cols) * W, (k / cols) * H, W, H, frame(rig, joints, in, view));
+        }
+        ImageIO.write(img, "png", out);
+        System.out.println(out);
+    }
+
+    static float fov, lookY;
+    static float from = 0, to = 3;
+    static Xo16Rig gunRig;
+    static float TitanRigEase(float t) {
+        return Math.min(Xo16Rig.ease(t / 0.35F), Xo16Rig.ease((Xo16Rig.DONE + 0.05F - t) / 0.5F));
+    }
+    static float[] depth;
+    static int[] color;
+
+    static int[] frame(TitanRig rig, Matrix4f[] joints, TitanRig.Input in, float view) {
+        int w = W * SS, h = H * SS;
+        depth = new float[w * h]; color = new int[w * h];
+        java.util.Arrays.fill(depth, Float.POSITIVE_INFINITY);
+        java.util.Arrays.fill(color, 0x9FB6D0);
+        // perspective camera at chest height, view 0 = from the front, 90 = from the Titan's left
+        double v = Math.toRadians(view);
+        Vector3f eye = new Vector3f((float) Math.sin(v) * 15, 4.6F, (float) Math.cos(v) * 15);
+        Matrix4f cam = new Matrix4f().perspective((float) Math.toRadians(fov), (float) W / H, 0.1F, 100)
+                .lookAt(eye, new Vector3f((float) (Math.sin(v) * 0), lookY, (fov < 30 ? 1.2F : 0.5F) * (float) Math.abs(Math.sin(v))), new Vector3f(0, 1, 0));
+        if (seat) {
+            cam = new Matrix4f().perspective((float) Math.toRadians(70), (float) W / H, 0.05F, 100)
+                    .lookAt(new Vector3f(0, 6.72F, 0.18F), new Vector3f(0, 6.72F, 5), new Vector3f(0, 1, 0));
+        }
+        if (worldView != null) {
+            float[] g = worldView;
+            cam = new Matrix4f().perspective((float) Math.toRadians(g[6]), (float) W / H, 0.05F, 100)
+                    .lookAt(g[0], g[1], g[2], g[3], g[4], g[5], 0, 1, 0);
+        }
+        if (gunView != null) {
+            float[] g = gunView; // eye x,y,z, look x,y,z in gun space, fov
+            cam = new Matrix4f().perspective((float) Math.toRadians(g[6]), (float) W / H, 0.05F, 100)
+                    .lookAt(rig.gunMatrix.transformPosition(new Vector3f(g[0], g[1], g[2])), rig.gunMatrix.transformPosition(new Vector3f(g[3], g[4], g[5])),
+                            rig.gunMatrix.transformDirection(new Vector3f(0, 1, 0)));
+            armsOnly = true;
+        }
+        // ground grid moving with the gait, so sliding feet show
+        for (int gx = -5; gx < 5; gx++) {
+            for (int gz = -5; gz < 5; gz++) {
+                int c = ((gx + gz) & 1) == 0 ? 0x8A8A8A : 0x7A7A7A;
+                float slide = in.gait / (float) Math.PI * in.stride;
+                float ox = -mod(slide * in.moveX, 2), oz = -mod(slide * in.moveZ, 2);
+                Vector3f p0 = new Vector3f(gx + ox, 0, gz + oz), p1 = new Vector3f(gx + 1 + ox, 0, gz + oz);
+                Vector3f p2 = new Vector3f(gx + 1 + ox, 0, gz + 1 + oz), p3 = new Vector3f(gx + ox, 0, gz + 1 + oz);
+                tri(cam, p0, p1, p2, null, null, 0, null, c, 1);
+                tri(cam, p0, p2, p3, null, null, 0, null, c, 1);
+            }
+        }
+        armsOnly = seat || gunView != null;
+        mesh(cam, titan, joints, new Matrix4f(), tt, ts);
+        armsOnly = false;
+        if (in.hasGun) {
+            if (!Boolean.getBoolean("nogun")) mesh(cam, gun, gunRig.joints, rig.gunMatrix, gt, gs);
+            mesh(cam, sword, swordJoints, rig.swordMatrix, st, ss);
+        }
+        int[] out = new int[W * H];
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+            int r = 0, g = 0, b = 0;
+            for (int j = 0; j < SS; j++) for (int i = 0; i < SS; i++) {
+                int c = color[(y * SS + j) * w + x * SS + i];
+                r += c >> 16 & 255; g += c >> 8 & 255; b += c & 255;
+            }
+            int s = SS * SS;
+            out[y * W + x] = r / s << 16 | g / s << 8 | b / s;
+        }
+        return out;
+    }
+
+    static boolean armsOnly;
+    static float[] gunView, worldView;
+    static boolean[] armNode;
+    static boolean arm(GltfModel m, GltfModel.Primitive p, int v) {
+        if (armNode == null) {
+            boolean[] l = Pose.subtreeMask(m, m.nodeByName.get("def_l_shoulder")), r = Pose.subtreeMask(m, m.nodeByName.get("def_r_shoulder"));
+            armNode = new boolean[l.length];
+            for (int i = 0; i < l.length; i++) armNode[i] = l[i] || r[i];
+        }
+        float w = 0;
+        for (int i = 0; i < 4; i++) if (armNode[m.skins.getFirst().joints[p.joints[v * 4 + i]]]) w += p.weights[v * 4 + i];
+        return w > 0.5F;
+    }
+
+    static float mod(float a, float b) { return a - b * (float) Math.floor(a / b); }
+
+    static void mesh(Matrix4f cam, GltfModel m, Matrix4f[] joints, Matrix4f model, int[][] tex, int[][] size) {
+        for (int root : m.rootNodes) {
+            int mesh = m.nodes.get(root).mesh;
+            if (mesh < 0) continue;
+            for (GltfModel.Primitive p : m.meshes.get(mesh).primitives) {
+                Vector3f[] pos = new Vector3f[p.vertexCount()];
+                for (int i = 0; i < pos.length; i++) {
+                    pos[i] = model.transformPosition(Pose.skinPosition(p, i, joints, new Vector3f()));
+                }
+                int image = m.materials.get(p.material).baseColorImage;
+                for (int t = 0; t + 2 < p.indices.length; t += 3) {
+                    int a = p.indices[t], b = p.indices[t + 1], c = p.indices[t + 2];
+                    if (armsOnly && !arm(m, p, a)) continue;
+                    float[] uv = {p.uv0[a * 2], p.uv0[a * 2 + 1], p.uv0[b * 2], p.uv0[b * 2 + 1], p.uv0[c * 2], p.uv0[c * 2 + 1]};
+                    Vector3f nrm = new Vector3f(pos[b]).sub(pos[a]).cross(new Vector3f(pos[c]).sub(pos[a])).normalize();
+                    float light = 0.85F + 0.75F * Math.max(0, nrm.dot(0.35F, 0.8F, 0.48F)) + 0.18F * Math.max(0, nrm.dot(0.8F, 0.1F, 0.4F));
+                    tri(cam, pos[a], pos[b], pos[c], uv, tex[image], size[image][0], size[image], 0, light);
+                }
+            }
+        }
+    }
+
+    static void tri(Matrix4f cam, Vector3f a, Vector3f b, Vector3f c, float[] uv, int[] tex, int tw, int[] size, int flat, float light) {
+        int w = W * SS, h = H * SS;
+        org.joml.Vector4f A = cam.transform(new org.joml.Vector4f(a, 1)), B = cam.transform(new org.joml.Vector4f(b, 1)), C = cam.transform(new org.joml.Vector4f(c, 1));
+        if (A.w < 0.1 || B.w < 0.1 || C.w < 0.1) return;
+        float ax = (A.x / A.w * 0.5F + 0.5F) * w, ay = (0.5F - A.y / A.w * 0.5F) * h;
+        float bx = (B.x / B.w * 0.5F + 0.5F) * w, by = (0.5F - B.y / B.w * 0.5F) * h;
+        float cx = (C.x / C.w * 0.5F + 0.5F) * w, cy = (0.5F - C.y / C.w * 0.5F) * h;
+        float area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        if (Math.abs(area) < 1e-6) return;
+        int x0 = Math.max(0, (int) Math.min(ax, Math.min(bx, cx))), x1 = Math.min(w - 1, (int) Math.max(ax, Math.max(bx, cx)) + 1);
+        int y0 = Math.max(0, (int) Math.min(ay, Math.min(by, cy))), y1 = Math.min(h - 1, (int) Math.max(ay, Math.max(by, cy)) + 1);
+        for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+            float px = x + 0.5F, py = y + 0.5F;
+            float wb = ((px - ax) * (cy - ay) - (py - ay) * (cx - ax)) / area;
+            float wc = ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) / area;
+            float wa = 1 - wb - wc;
+            if (wa < 0 || wb < 0 || wc < 0) continue;
+            float iw = wa / A.w + wb / B.w + wc / C.w, z = 1 / iw;
+            int at = y * w + x;
+            if (z >= depth[at]) continue;
+            int col = flat;
+            if (tex != null) {
+                float u = (wa * uv[0] / A.w + wb * uv[2] / B.w + wc * uv[4] / C.w) * z;
+                float v = (wa * uv[1] / A.w + wb * uv[3] / B.w + wc * uv[5] / C.w) * z;
+                col = tex[Math.floorMod((int) (v * size[1]), size[1]) * tw + Math.floorMod((int) (u * tw), tw)];
+                if ((col >>> 24) < 100) continue;
+            }
+            depth[at] = z;
+            int r = Math.min(255, (int) ((col >> 16 & 255) * light)), g = Math.min(255, (int) ((col >> 8 & 255) * light)), bl = Math.min(255, (int) ((col & 255) * light));
+            color[at] = r << 16 | g << 8 | bl;
+        }
+    }
+}

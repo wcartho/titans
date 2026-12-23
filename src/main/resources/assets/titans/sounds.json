@@ -1,0 +1,234 @@
+{
+  "xo16.shot": {
+    "sounds": [
+      {
+        "name": "titans:xo16/shot0",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "titans:xo16/shot1",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "titans:xo16/shot2",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "titans:xo16/shot3",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "xo16.spin_up": {
+    "sounds": [
+      {
+        "name": "titans:xo16/spin_up",
+        "volume": 1.0,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "xo16.spin_down": {
+    "sounds": [
+      {
+        "name": "titans:xo16/spin_down",
+        "volume": 1.0,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "xo16.dry": {
+    "sounds": [
+      {
+        "name": "titans:xo16/dry",
+        "volume": 1.0,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "xo16.mag_release": {
+    "sounds": [
+      {
+        "name": "titans:xo16/mag_release",
+        "volume": 1.0,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "xo16.mag_drop": {
+    "sounds": [
+      {
+        "name": "titans:xo16/mag_drop",
+        "volume": 1.0,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "xo16.mag_in": {
+    "sounds": [
+      {
+        "name": "titans:xo16/mag_in",
+        "volume": 1.0,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "xo16.charge_pull": {
+    "sounds": [
+      {
+        "name": "titans:xo16/charge_pull",
+        "volume": 1.0,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "xo16.charge_release": {
+    "sounds": [
+      {
+        "name": "titans:xo16/charge_release",
+        "volume": 1.0,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "xo16.servo": {
+    "sounds": [
+      {
+        "name": "titans:xo16/servo",
+        "volume": 1.0,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "arsenal.pod_open": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/pod_open",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "arsenal.rocket_motor": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/rocket_motor",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "arsenal.sword_draw": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/sword_draw",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "arsenal.sword_swing": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/sword_swing",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "arsenal.sword_hit": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/sword_hit",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "arsenal.thruster": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/thruster",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "arsenal.rocket_launch": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/rocket_launch0",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "titans:arsenal/rocket_launch1",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "titans:arsenal/rocket_launch2",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "arsenal.alarm": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/alarm",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "arsenal.vortex_start": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/vortex_start",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "arsenal.vortex_catch": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/vortex_catch",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "arsenal.vortex_end": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/vortex_end",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "arsenal.smoke": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/smoke",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "arsenal.core": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/core",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  }
+}
