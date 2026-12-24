@@ -115,6 +115,15 @@ public final class TitanConfig {
     public static final ModConfigSpec.BooleanValue FELL_TREES = B
             .comment("Whether Titans knock trees over (also needs the mobGriefing game rule)")
             .define("fellTrees", true);
+    public static final ModConfigSpec.BooleanValue PROTECT_STRUCTURES = B
+            .comment("Whether the sword, gun and Titanfall leave alone anything inside a generated structure (villages, outposts, temples)")
+            .define("protectStructures", true);
+    public static final ModConfigSpec.BooleanValue REQUIRE_AMMO = B
+            .comment("Whether each reload of the XO-16 uses an XO-16 drum from the pilot's inventory (creative pilots never run out)")
+            .define("requireAmmo", false);
+    public static final ModConfigSpec.IntValue REBUILD_SECONDS = B
+            .comment("Seconds before a player can call another Titan once theirs is destroyed (0 for none; creative players never wait)")
+            .defineInRange("rebuildSeconds", 90, 0, 3600);
     public static final ModConfigSpec.BooleanValue AUTO_TITAN = B
             .comment("Whether an empty Titan fights nearby monsters")
             .define("autoTitan", true);

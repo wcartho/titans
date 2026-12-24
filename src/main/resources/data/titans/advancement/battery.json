@@ -1,0 +1,22 @@
+{
+  "parent": "titans:repair",
+  "display": {
+    "icon": {
+      "id": "titans:titan_battery"
+    },
+    "title": {
+      "translate": "advancement.titans.battery.title"
+    },
+    "description": {
+      "translate": "advancement.titans.battery.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -44,6 +44,8 @@ public final class TitanGameTests {
         FUNCTIONS.register("titanfall", () -> TitanGameTests::titanfall);
         FUNCTIONS.register("trees", () -> TitanGameTests::trees);
         FUNCTIONS.register("blade", () -> TitanGameTests::blade);
+        FUNCTIONS.register("progress", () -> TitanGameTests::progress);
+        FUNCTIONS.register("drums", () -> TitanGameTests::drums);
         FUNCTIONS.register("piloted_trees", () -> TitanGameTests::pilotedTrees);
         FUNCTIONS.register("autotitan", () -> TitanGameTests::autotitan);
     }
@@ -77,6 +79,10 @@ public final class TitanGameTests {
                 new FunctionGameTestInstance(fn("titanfall"), new TestData<>(titanfallAlone, EMPTY, 400, 0, true)));
         event.registerTest(Identifier.fromNamespaceAndPath(TitansMod.MODID, "blade"),
                 new FunctionGameTestInstance(fn("blade"), new TestData<>(env, EMPTY, 300, 0, true)));
+        event.registerTest(Identifier.fromNamespaceAndPath(TitansMod.MODID, "drums"),
+                new FunctionGameTestInstance(fn("drums"), new TestData<>(env, EMPTY, 400, 0, true)));
+        event.registerTest(Identifier.fromNamespaceAndPath(TitansMod.MODID, "progress"),
+                new FunctionGameTestInstance(fn("progress"), new TestData<>(env, EMPTY, 300, 0, true)));
         event.registerTest(Identifier.fromNamespaceAndPath(TitansMod.MODID, "piloted_trees"),
                 new FunctionGameTestInstance(fn("piloted_trees"), new TestData<>(env, EMPTY, 500, 0, true)));
         event.registerTest(Identifier.fromNamespaceAndPath(TitansMod.MODID, "trees"),
@@ -318,6 +324,7 @@ public final class TitanGameTests {
         floor(helper);
         net.minecraft.server.level.ServerPlayer caller = helper.makeMockServerPlayerInLevel();
         TitanEntity titan = helper.spawn(TitansMod.TITAN.get(), 12, 24, 12);
+        TitanEntity.pin(TitanConfig.PROTECT_STRUCTURES, false); // wherever the test lands there may be a generated village
         helper.setBlock(new net.minecraft.core.BlockPos(12, 1, 17), net.minecraft.world.level.block.Blocks.DIRT);
         helper.setBlock(new net.minecraft.core.BlockPos(12, 1, 20), net.minecraft.world.level.block.Blocks.DIRT);
         titan.beginDrop(caller);
@@ -336,6 +343,7 @@ public final class TitanGameTests {
             helper.assertBlockNotPresent(net.minecraft.world.level.block.Blocks.DIRT, new net.minecraft.core.BlockPos(12, 1, 17));
             helper.assertBlockNotPresent(net.minecraft.world.level.block.Blocks.STONE, new net.minecraft.core.BlockPos(12, 0, 17));
             helper.assertBlockPresent(net.minecraft.world.level.block.Blocks.DIRT, new net.minecraft.core.BlockPos(12, 1, 20));
+            TitanEntity.unpinAll();
         });
         seq.thenExecuteFor(com.titans.entity.TitanState.LANDED_TICKS + 2, titan::tick);
         seq.thenExecute(() -> helper.assertTrue(titan.state() == com.titans.entity.TitanState.NORMAL, why("then stands up")));
@@ -463,6 +471,95 @@ public final class TitanGameTests {
         });
         seq.thenExecuteFor(2, titan::tick);
         seq.thenExecute(() -> helper.assertTrue(!titan.bladeOut() && !titan.blocking(), why("1 puts the blade away and the gun is back")));
+        seq.thenSucceed();
+    }
+
+    /** With drums required, a reload costs one from the pilot's inventory, and none means no reload. */
+    private static void drums(GameTestHelper helper) {
+        floor(helper);
+        TitanEntity titan = helper.spawn(TitansMod.TITAN.get(), 12, 1, 4);
+        net.minecraft.server.level.ServerPlayer pilot = helper.makeMockServerPlayerInLevel();
+        pilot.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        var seq = helper.startSequence();
+        seq.thenExecute(() -> {
+            pilot.setPos(titan.position().add(0, 0, 3));
+            titan.interact(pilot, net.minecraft.world.InteractionHand.MAIN_HAND, Vec3.ZERO);
+        });
+        seq.thenExecuteFor(TitanAccess.BOARDING.ticks + TitanAccess.BOOTING.ticks + 2, titan::tick);
+        seq.thenExecute(() -> {
+            TitanEntity.pin(TitanConfig.REQUIRE_AMMO, true);
+            pilot.gameMode.changeGameModeForPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+            titan.pilotFireHeld = true;
+        });
+        seq.thenExecuteFor(14, titan::tick);
+        seq.thenExecute(() -> {
+            titan.pilotFireHeld = false;
+            helper.assertTrue(titan.ammo() < com.titans.weapon.Xo16.MAGAZINE, why("some rounds are gone"));
+            titan.pilotReloadQueued = true;
+        });
+        seq.thenExecuteFor(3, titan::tick);
+        seq.thenExecute(() -> {
+            helper.assertTrue(titan.reloadLeft() == 0, why("no drum in the inventory: no reload, left=" + titan.reloadLeft() + " canPilot=" + titan.canPilot() + " passenger=" + titan.getControllingPassenger() + " creative=" + pilot.isCreative() + " ammo=" + titan.ammo()));
+            pilot.getInventory().add(new net.minecraft.world.item.ItemStack(TitansMod.DRUM.get(), 2));
+            titan.pilotReloadQueued = true;
+        });
+        seq.thenExecuteFor(3, titan::tick);
+        seq.thenExecute(() -> {
+            helper.assertTrue(titan.reloadLeft() > 0, why("with a drum it reloads"));
+            int left = 0;
+            for (int i = 0; i < pilot.getInventory().getContainerSize(); i++) {
+                if (pilot.getInventory().getItem(i).is(TitansMod.DRUM.get())) {
+                    left += pilot.getInventory().getItem(i).getCount();
+                }
+            }
+            helper.assertTrue(left == 1, why("and uses one drum, " + left + " left"));
+            TitanEntity.unpinAll();
+        });
+        seq.thenSucceed();
+    }
+
+    /** Upkeep, orders, advancements and the wait for the next Titan. */
+    private static void progress(GameTestHelper helper) {
+        floor(helper);
+        TitanEntity titan = helper.spawn(TitansMod.TITAN.get(), 12, 1, 4);
+        net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        var seq = helper.startSequence();
+        seq.thenExecute(() -> {
+            // every advancement of the mod parsed and is known to the game
+            for (String id : new String[] {"root", "standby", "link", "slice", "block", "timber", "wrecking", "vortex", "core", "orders", "repair", "battery", "eject"}) {
+                helper.assertTrue(helper.getLevel().getServer().getAdvancements().get(Identifier.fromNamespaceAndPath(TitansMod.MODID, id)) != null, why("advancement " + id + " is loaded"));
+            }
+            com.titans.network.TitanAdvancements.grant(player, "standby");
+            var holder = helper.getLevel().getServer().getAdvancements().get(Identifier.fromNamespaceAndPath(TitansMod.MODID, "standby"));
+            helper.assertTrue(player.getAdvancements().getOrStartProgress(holder).isDone(), why("an advancement is awarded"));
+            // plating mends, a battery refits
+            titan.hurtServer(helper.getLevel(), helper.getLevel().damageSources().generic(), 300);
+            float hurt = titan.getHealth();
+            helper.assertTrue(hurt < titan.getMaxHealth() - 100, why("the Titan is damaged, " + hurt));
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(TitansMod.PLATING.get(), 2));
+            player.setPos(titan.position().add(0, 0, 3));
+            titan.interact(player, net.minecraft.world.InteractionHand.MAIN_HAND, Vec3.ZERO);
+            helper.assertTrue(titan.getHealth() >= hurt + 240, why("plating mends the armour, " + hurt + " -> " + titan.getHealth()));
+            helper.assertTrue(player.getMainHandItem().getCount() == 1, why("and is used up"));
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(TitansMod.BATTERY.get()));
+            titan.interact(player, net.minecraft.world.InteractionHand.MAIN_HAND, Vec3.ZERO);
+            helper.assertTrue(titan.getDashCharges() >= titan.maxDashCharges() - 0.01F && titan.coreCharge() >= 0.5F, why("a battery refits the dash and the core"));
+            helper.assertTrue(player.getMainHandItem().isEmpty(), why("and is used up"));
+            // the orders go round: follow, hold, hunt, follow
+            helper.assertTrue(titan.orders() == 0, why("it starts out following"));
+            titan.cycleOrders(player);
+            helper.assertTrue(titan.orders() == 1, why("hold"));
+            titan.cycleOrders(player);
+            helper.assertTrue(titan.orders() == 2, why("hunt"));
+            titan.cycleOrders(player);
+            helper.assertTrue(titan.orders() == 0, why("and round again"));
+            // a player whose Titan was lost has to wait for the next
+            player.setData(TitansMod.READY_AT, helper.getLevel().getGameTime() + 400);
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(TitansMod.BEACON.get()));
+            var result = TitansMod.BEACON.get().use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            helper.assertTrue(result == net.minecraft.world.InteractionResult.FAIL, why("the beacon is refused while the next Titan is built, " + result));
+        });
         seq.thenSucceed();
     }
 

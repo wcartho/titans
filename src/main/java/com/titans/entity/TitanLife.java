@@ -48,8 +48,10 @@ final class TitanLife {
 
     private final TitanEntity titan;
     private @org.jspecify.annotations.Nullable UUID owner;
-    /** Follows its pilot around when true, holds its ground when false. */
-    private boolean following = true;
+    /** What an empty Titan does: follow its pilot, hold its ground, or go after anything hostile in sight. */
+    enum Order { FOLLOW, GUARD, HUNT }
+
+    private Order order = Order.FOLLOW;
     private LivingEntity target;
     private int nextAct = 100;
     private int actEnds;
@@ -68,27 +70,33 @@ final class TitanLife {
         return this.owner;
     }
 
-    boolean following() {
-        return this.following;
+    int orderId() {
+        return this.order.ordinal();
     }
 
-    void restore(@org.jspecify.annotations.Nullable UUID owner, boolean following) {
+    void restore(@org.jspecify.annotations.Nullable UUID owner, int order) {
         this.owner = owner;
-        this.following = following;
+        this.order = Order.values()[Math.clamp(order, 0, Order.values().length - 1)];
     }
 
     void claim(Player player) {
         this.owner = player.getUUID();
     }
 
-    void toggleOrders(Player player) {
+    /** The next order: follow, hold, hunt, and round again. */
+    void cycleOrders(Player player) {
         this.claim(player);
-        this.following = !this.following;
+        this.order = Order.values()[(this.order.ordinal() + 1) % Order.values().length];
         if (player instanceof ServerPlayer sp) {
-            sp.sendSystemMessage(Component.translatable(this.following ? "hud.titans.follow" : "hud.titans.guard"), true);
+            sp.sendSystemMessage(Component.translatable("hud.titans." + this.order.name().toLowerCase(java.util.Locale.ROOT)), true);
+            com.titans.network.TitanAdvancements.grant(sp, "orders");
         }
-        this.titan.weaponSound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.0F, this.following ? 1.5F : 1.1F);
+        this.titan.weaponSound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.0F, 1.0F + 0.25F * this.order.ordinal());
         this.salute = 4;
+    }
+
+    private double sight() {
+        return this.order == Order.HUNT ? SIGHT * 2 : SIGHT;
     }
 
     /** The pilot has just stepped out. */
@@ -170,6 +178,7 @@ final class TitanLife {
 
     /** Throws the pilot straight up out of the hatch. A doomed Titan goes off right after. */
     void eject(ServerPlayer pilot) {
+        com.titans.network.TitanAdvancements.grant(pilot, "eject");
         Vec3 up = this.titan.position().add(0, TitanEntity.HEIGHT + 0.6, 0);
         this.titan.endAccess();
         TitanEvents.dismount(pilot);
@@ -193,8 +202,18 @@ final class TitanLife {
         }
     }
 
+    /** The Titan is gone for good: its pilot has to wait for the next one to be built. */
+    private void markLost(ServerLevel level) {
+        int seconds = TitanEntity.cfg(TitanConfig.REBUILD_SECONDS);
+        if (this.owner != null && seconds > 0 && level.getPlayerByUUID(this.owner) instanceof ServerPlayer owner && !owner.hasInfiniteMaterials()) {
+            owner.setData(com.titans.TitansMod.READY_AT, level.getGameTime() + seconds * 20L);
+            owner.sendSystemMessage(Component.translatable("hud.titans.lost", seconds));
+        }
+    }
+
     /** The reactor goes. Harmless to blocks unless configured otherwise. */
     void explode(ServerLevel level) {
+        this.markLost(level);
         Vec3 at = this.titan.position().add(0, 3.5, 0);
         level.explode(this.titan, at.x, at.y, at.z, (float) TitanEntity.cfg(TitanConfig.REACTOR_POWER), false,
                 TitanEntity.cfg(TitanConfig.MISSILES_BREAK_BLOCKS) ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE);
@@ -269,8 +288,11 @@ final class TitanLife {
         }
         level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, at.x, at.y + 0.5, at.z, 1, 0, 0, 0, 0);
         this.titan.wreckage().slam(level, 6.5);
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.NEUTRAL, 7.0F, 0.55F);
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.ANVIL_LAND, SoundSource.NEUTRAL, 4.0F, 0.4F);
+        if (this.owner != null && level.getPlayerByUUID(this.owner) instanceof ServerPlayer caller) {
+            this.titan.radio(caller, "landed", 0);
+        }
+        level.playSound(null, at.x, at.y, at.z, com.titans.weapon.TitanSounds.TITANFALL_IMPACT.get(), SoundSource.NEUTRAL, 6.0F, 1.0F);
+        level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.NEUTRAL, 3.0F, 0.55F);
     }
 
     // ================================================================================================== underfoot
@@ -355,6 +377,9 @@ final class TitanLife {
             if (state.is(BlockTags.LOGS)) {
                 if (this.treesThisSecond < 3 && TitanFallingTree.fell(level, pos.immutable(), way)) {
                     this.treesThisSecond++;
+                    if (this.titan.getControllingPassenger() instanceof ServerPlayer driver) {
+                        com.titans.network.TitanAdvancements.grant(driver, "timber");
+                    }
                     return;
                 }
             } else if (state.is(BlockTags.LEAVES) && leaves < 24) {
@@ -382,7 +407,7 @@ final class TitanLife {
             }
         }
         boolean walking = false;
-        if (this.following && pilot != null && !pilot.isPassenger() && t.state() != TitanState.DOOMED) {
+        if (this.order == Order.FOLLOW && pilot != null && !pilot.isPassenger() && t.state() != TitanState.DOOMED) {
             Vec3 to = pilot.position().subtract(t.position());
             double far = to.horizontalDistance();
             boolean going = t.getDeltaMovement().horizontalDistance() > 0.05;
@@ -449,8 +474,8 @@ final class TitanLife {
         }
         Vec3 eye = this.titan.position().add(0, 6.4, 0);
         LivingEntity best = null;
-        double nearest = SIGHT;
-        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, this.titan.getBoundingBox().inflate(SIGHT, 14, SIGHT), e -> e instanceof Enemy && e.isAlive() && !e.isInvisible())) {
+        double nearest = this.sight();
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, this.titan.getBoundingBox().inflate(this.sight(), 14, this.sight()), e -> e instanceof Enemy && e.isAlive() && !e.isInvisible())) {
             double d = e.distanceTo(this.titan) - (e == this.target ? 6 : 0);
             if (d < nearest && level.clip(new ClipContext(eye, e.getEyePosition(), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this.titan)).getType() == HitResult.Type.MISS) {
                 nearest = d;
@@ -474,6 +499,13 @@ final class TitanLife {
         Vec3 to = this.target.getBoundingBox().getCenter().subtract(eye);
         float off = this.face(to, 7, 6);
         double far = to.horizontalDistance();
+        if (this.order == Order.HUNT && far > 22 && off < 60) {
+            // hunting: close the distance, turning first and walking in the torso's own frame
+            Vec3 local = new Vec3(to.x, 0, to.z).normalize().yRot(t.getYRot() * Mth.DEG_TO_RAD);
+            double turnFirst = local.z < 0.6 ? 0.15 : 1;
+            t.autoInput = new Vec3(local.x * turnFirst, 0, local.z * turnFirst);
+            t.pilotSprint = far > 45;
+        }
         if (far < Arsenal.SWORD_REACH - 1.5 && off < 40 && t.strokeWait() == 0 && t.strokeLeft() == 0 && this.target.getHealth() > 14) {
             t.autoStroke = true;
         }

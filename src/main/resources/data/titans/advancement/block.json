@@ -1,0 +1,22 @@
+{
+  "parent": "titans:slice",
+  "display": {
+    "icon": {
+      "id": "minecraft:shield"
+    },
+    "title": {
+      "translate": "advancement.titans.block.title"
+    },
+    "description": {
+      "translate": "advancement.titans.block.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

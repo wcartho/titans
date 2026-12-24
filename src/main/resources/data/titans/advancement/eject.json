@@ -1,0 +1,22 @@
+{
+  "parent": "titans:link",
+  "display": {
+    "icon": {
+      "id": "minecraft:firework_rocket"
+    },
+    "title": {
+      "translate": "advancement.titans.eject.title"
+    },
+    "description": {
+      "translate": "advancement.titans.eject.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

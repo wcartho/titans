@@ -45,6 +45,8 @@ public class TitansClient {
             new KeyMapping("key.titans.blade", InputConstants.KEY_2, CATEGORY);
     public static final KeyMapping GUN =
             new KeyMapping("key.titans.gun", InputConstants.KEY_1, CATEGORY);
+    public static final KeyMapping ORDERS =
+            new KeyMapping("key.titans.orders", InputConstants.KEY_Z, CATEGORY);
     public static final KeyMapping DISEMBARK =
             new KeyMapping("key.titans.disembark", InputConstants.KEY_V, CATEGORY);
 
@@ -93,6 +95,7 @@ public class TitansClient {
         event.register(SWORD);
         event.register(BLADE);
         event.register(GUN);
+        event.register(ORDERS);
         event.register(SMOKE);
         event.register(CORE);
     }
@@ -104,6 +107,12 @@ public class TitansClient {
             TitansAutotest.onTick(mc);
         }
         LocalPlayer player = mc.player;
+        // the next order (follow, hold, hunt) for the Titan being driven or the nearest of ours, from inside or out
+        while (ORDERS.consumeClick()) {
+            if (player != null && mc.gui.screen() == null) {
+                ClientPacketDistributor.sendToServer(new TitanPayloads.Special((byte) 9));
+            }
+        }
         if (player == null || !(player.getVehicle() instanceof TitanEntity titan)) {
             if (triggerHeld) {
                 triggerHeld = false;

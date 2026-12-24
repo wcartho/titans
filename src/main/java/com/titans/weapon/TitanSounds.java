@@ -29,6 +29,12 @@ public final class TitanSounds {
     public static final Supplier<SoundEvent> SWORD_SWING = register("arsenal.sword_swing");
     public static final Supplier<SoundEvent> SWORD_HIT = register("arsenal.sword_hit");
     public static final Supplier<SoundEvent> THRUSTER = register("arsenal.thruster");
+    public static final Supplier<SoundEvent> SWORD_BLOCK = register("arsenal.sword_block");
+    public static final Supplier<SoundEvent> TITANFALL_IMPACT = register("arsenal.titanfall_impact");
+    public static final Supplier<SoundEvent> TITAN_STEP = register("arsenal.titan_step");
+    public static final Supplier<SoundEvent> RADIO_BEEP = register("arsenal.radio_beep");
+    public static final Supplier<SoundEvent> REPAIR = register("arsenal.repair");
+    public static final Supplier<SoundEvent> BATTERY = register("arsenal.battery");
 
     public static final Supplier<SoundEvent> ALARM = register("arsenal.alarm");
 

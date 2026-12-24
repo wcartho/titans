@@ -181,11 +181,30 @@ public class TitanEntity extends LivingEntity {
         return TitanConfig.SPEC.isLoaded() ? v.get() : v.getDefault();
     }
 
+    /** Settings the tests pin down, since the config file is not loaded in a test server. */
+    private static final java.util.Map<ModConfigSpec.ConfigValue<?>, Object> PINNED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static <T> void pin(ModConfigSpec.ConfigValue<T> value, T pinned) {
+        PINNED.put(value, pinned);
+    }
+
+    public static void unpinAll() {
+        PINNED.clear();
+    }
+
     static boolean cfg(ModConfigSpec.BooleanValue v) {
+        Object pinned = PINNED.get(v);
+        if (pinned != null) {
+            return (Boolean) pinned;
+        }
         return TitanConfig.SPEC.isLoaded() ? v.get() : v.getDefault();
     }
 
     static int cfg(ModConfigSpec.IntValue v) {
+        Object pinned = PINNED.get(v);
+        if (pinned != null) {
+            return (Integer) pinned;
+        }
         return TitanConfig.SPEC.isLoaded() ? v.get() : v.getDefault();
     }
 
@@ -229,12 +248,15 @@ public class TitanEntity extends LivingEntity {
             return InteractionResult.PASS;
         }
         net.minecraft.world.item.ItemStack held = player.getItemInHand(hand);
-        if (held.is(net.minecraft.world.item.Items.IRON_INGOT) || held.is(net.minecraft.world.item.Items.IRON_BLOCK)) {
+        if (held.is(net.minecraft.world.item.Items.IRON_INGOT) || held.is(net.minecraft.world.item.Items.IRON_BLOCK) || held.is(com.titans.TitansMod.PLATING.get())) {
             return this.repair(player, held);
+        }
+        if (held.is(com.titans.TitansMod.BATTERY.get())) {
+            return this.refit(player, held);
         }
         if (player.isSecondaryUseActive()) {
             if (!this.level().isClientSide() && hand == InteractionHand.MAIN_HAND) {
-                this.life.toggleOrders(player);
+                this.life.cycleOrders(player);
             }
             return InteractionResult.SUCCESS;
         }
@@ -263,16 +285,92 @@ public class TitanEntity extends LivingEntity {
             return InteractionResult.PASS;
         }
         if (this.level() instanceof ServerLevel level) {
-            this.heal(held.is(net.minecraft.world.item.Items.IRON_BLOCK) ? 160 : 18);
+            this.heal(held.is(com.titans.TitansMod.PLATING.get()) ? 250 : held.is(net.minecraft.world.item.Items.IRON_BLOCK) ? 160 : 18);
             held.consume(1, player);
+            if (player instanceof ServerPlayer sp) {
+                com.titans.network.TitanAdvancements.grant(sp, "repair");
+            }
             if (this.state() == TitanState.DOOMED && this.getHealth() > this.getMaxHealth() * 0.4F) {
                 this.setState(TitanState.NORMAL);
             }
-            this.weaponSound(SoundEvents.IRON_GOLEM_REPAIR, 1.4F, 0.8F);
+            this.weaponSound(TitanSounds.REPAIR.get(), 1.4F, 1.0F);
             level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, player.getX() * 0.4 + this.getX() * 0.6, player.getEyeY(),
                     player.getZ() * 0.4 + this.getZ() * 0.6, 12, 0.3, 0.3, 0.3, 0.2);
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /** A battery in the housing: the thrusters, the core, the smoke and the vortex all come back, and a sleeping Titan wakes. */
+    private InteractionResult refit(Player player, net.minecraft.world.item.ItemStack held) {
+        if (this.level() instanceof ServerLevel level) {
+            this.dashCharges = this.maxDashCharges();
+            this.setCoreCharge(Math.min(1.0F, this.coreCharge() + 0.5F));
+            this.setSmokeWait(0);
+            this.entityData.set(VORTEX_ENERGY, 1.0F);
+            if (this.state() == TitanState.RESTING) {
+                this.setState(TitanState.NORMAL);
+            }
+            held.consume(1, player);
+            this.weaponSound(TitanSounds.BATTERY.get(), 1.5F, 1.0F);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 3.0, this.getZ(), 30, 0.8, 1.5, 0.8, 0.3);
+            if (player instanceof ServerPlayer sp) {
+                com.titans.network.TitanAdvancements.grant(sp, "battery");
+                sp.sendSystemMessage(Component.translatable("hud.titans.refit"), true);
+            }
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    // ------------------------------------------------------------------ radio
+
+    private final java.util.Map<String, Long> radioAt = new java.util.HashMap<>();
+    private float watchHull = 1.0F;
+    private int watchAmmo = Xo16.MAGAZINE;
+    private boolean watchCore, watchDoomed;
+
+    /** A line from BT to the pilot, at most once in {@code cooldown} ticks. */
+    public void radio(@Nullable ServerPlayer to, String key, int cooldown) {
+        if (to == null) {
+            return;
+        }
+        long now = this.level().getGameTime();
+        Long last = this.radioAt.get(key);
+        if (last != null && now - last < cooldown) {
+            return;
+        }
+        this.radioAt.put(key, now);
+        try {
+            PacketDistributor.sendToPlayer(to, new TitanPayloads.Radio(key));
+        } catch (UnsupportedOperationException cannotReceive) {
+            // a connection that has not negotiated the channel (a test double) simply does not hear it
+        }
+    }
+
+    /** Notices what the pilot should be told: armour going, the reactor, the last round, the core ready. */
+    private void watch(@Nullable ServerPlayer pilot) {
+        if (pilot == null) {
+            return;
+        }
+        float hull = this.getHealth() / this.getMaxHealth();
+        if (hull < 0.5F && this.watchHull >= 0.5F) {
+            this.radio(pilot, "hull_half", 100);
+        } else if (hull < 0.25F && this.watchHull >= 0.25F) {
+            this.radio(pilot, "hull_low", 100);
+        }
+        this.watchHull = hull;
+        if (this.state() == TitanState.DOOMED && !this.watchDoomed) {
+            this.radio(pilot, "doomed", 0);
+        }
+        this.watchDoomed = this.state() == TitanState.DOOMED;
+        if (this.ammo() == 0 && this.watchAmmo > 0 && this.reloadLeft() == 0) {
+            this.radio(pilot, "empty", 200);
+        }
+        this.watchAmmo = this.ammo();
+        boolean core = this.coreCharge() >= 1.0F;
+        if (core && !this.watchCore) {
+            this.radio(pilot, "core", 200);
+        }
+        this.watchCore = core;
     }
 
     // ------------------------------------------------------------------ kit
@@ -396,12 +494,15 @@ public class TitanEntity extends LivingEntity {
             return damage;
         }
         Vec3 sideways = new Vec3(look.z, 0, -look.x);
+        if (this.getControllingPassenger() instanceof ServerPlayer holder) {
+            com.titans.network.TitanAdvancements.grant(holder, "block");
+        }
         this.entityData.set(PARRY_AT, level.getGameTime());
         this.entityData.set(PARRY_SIDE, to.dot(sideways) >= 0 ? -1 : 1);
         Vec3 at = this.position().add(0, 6, 0).add(look.scale(2.6));
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, at.x, at.y, at.z, 16, 0.5, 0.4, 0.5, 0.6);
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 10, 0.4, 0.3, 0.4, 0.5);
-        this.weaponSound(TitanSounds.SWORD_HIT.get(), 1.4F, 1.35F);
+        this.weaponSound(TitanSounds.SWORD_BLOCK.get(), 1.5F, 0.95F + this.random.nextFloat() * 0.1F);
         return damage * Arsenal.BLOCK_LEFT;
     }
 
@@ -490,7 +591,7 @@ public class TitanEntity extends LivingEntity {
         if (this.life.owner() != null) {
             out.putString("Pilot", this.life.owner().toString());
         }
-        out.putBoolean("Following", this.life.following());
+        out.putInt("Order", this.life.orderId());
         out.putInt("Ammo", this.ammo());
         out.putFloat("CoreCharge", this.coreCharge());
         out.putBoolean("Doomed", this.state() == TitanState.DOOMED);
@@ -499,12 +600,22 @@ public class TitanEntity extends LivingEntity {
     @Override
     protected void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput in) {
         super.readAdditionalSaveData(in);
-        this.life.restore(in.getString("Pilot").map(java.util.UUID::fromString).orElse(null), in.getBooleanOr("Following", true));
+        this.life.restore(in.getString("Pilot").map(java.util.UUID::fromString).orElse(null), in.getIntOr("Order", in.getBooleanOr("Following", true) ? 0 : 1));
         this.entityData.set(AMMO, Math.clamp(in.getIntOr("Ammo", Xo16.MAGAZINE), 0, Xo16.MAGAZINE));
         this.setCoreCharge(Math.clamp(in.getFloatOr("CoreCharge", 0), 0.0F, 1.0F));
         if (in.getBooleanOr("Doomed", false)) {
             this.setState(TitanState.DOOMED);
         }
+    }
+
+    /** 0 follow, 1 hold, 2 hunt. */
+    public int orders() {
+        return this.life.orderId();
+    }
+
+    /** Follow, hold, hunt: the next order, for whoever asks. */
+    public void cycleOrders(Player player) {
+        this.life.cycleOrders(player);
     }
 
     public TitanAccess access() {
@@ -603,6 +714,8 @@ public class TitanEntity extends LivingEntity {
                     this.entityData.set(ACCESS, TitanAccess.READY.ordinal());
                     this.accessSound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.35F);
                     this.accessSound(TitanSounds.SERVO.get(), 1.0F);
+                    this.radio(pilot, "embark", 0);
+                    com.titans.network.TitanAdvancements.grant(pilot, "link");
                 }
             }
             case EXITING -> {
@@ -884,8 +997,9 @@ public class TitanEntity extends LivingEntity {
         if (this.pilotReloadQueued) {
             this.pilotReloadQueued = false;
             if ((piloted || alone) && reload == 0 && this.strokeLeft() == 0 && !this.bladeOut() && this.ammo() < Xo16.MAGAZINE) {
-                this.startReload();
-                reload = Xo16.RELOAD_TICKS;
+                if (this.startReload()) {
+                    reload = Xo16.RELOAD_TICKS;
+                }
             }
         }
         if (reload > 0) {
@@ -946,6 +1060,7 @@ public class TitanEntity extends LivingEntity {
         }
         ServerPlayer pilot = this.canPilot() && this.getControllingPassenger() instanceof ServerPlayer p ? p : null;
         this.wreck.tick(level);
+        this.watch(pilot);
         boolean salvo = this.pilotSalvoQueued, stroke = this.pilotStrokeQueued;
         this.pilotSalvoQueued = this.pilotStrokeQueued = false;
         if (this.salvoWait() > 0) {
@@ -1091,6 +1206,12 @@ public class TitanEntity extends LivingEntity {
             if (e.hurtServer(level, pilot != null ? level.damageSources().playerAttack(pilot) : level.damageSources().mobAttack(this), (float) cfg(TitanConfig.SWORD_DAMAGE) * weight)) {
                 hit = true;
                 this.kit.dealt(e, (float) cfg(TitanConfig.SWORD_DAMAGE) * weight);
+                if (pilot != null) {
+                    com.titans.network.TitanAdvancements.grant(pilot, "slice");
+                    if (e instanceof LivingEntity struck && struck.isDeadOrDying()) {
+                        this.radio(pilot, "target_down", 160);
+                    }
+                }
                 Vec3 push = left.scale(0.9 * weight).add(forward.scale(0.7 * weight));
                 e.setDeltaMovement(e.getDeltaMovement().scale(0.3).add(push.x, 0.45, push.z));
                 e.needsSync = true;
@@ -1102,9 +1223,26 @@ public class TitanEntity extends LivingEntity {
         }
     }
 
-    private void startReload() {
+    /** Starts a reload. With drums required, the pilot's inventory pays for it. */
+    private boolean startReload() {
+        if (cfg(TitanConfig.REQUIRE_AMMO) && this.getControllingPassenger() instanceof ServerPlayer pilot && !pilot.hasInfiniteMaterials()) {
+            boolean found = false;
+            for (int slot = 0; slot < pilot.getInventory().getContainerSize() && !found; slot++) {
+                net.minecraft.world.item.ItemStack stack = pilot.getInventory().getItem(slot);
+                if (stack.is(com.titans.TitansMod.DRUM.get())) {
+                    stack.shrink(1);
+                    found = true;
+                }
+            }
+            if (!found) {
+                pilot.sendSystemMessage(Component.translatable("hud.titans.no_drums"), true);
+                this.radio(pilot, "no_drums", 100);
+                return false;
+            }
+        }
         this.entityData.set(RELOAD_LEFT, Xo16.RELOAD_TICKS);
         this.fireCooldown = 0;
+        return true;
     }
 
     private void reloadSounds(int elapsed) {
@@ -1173,6 +1311,9 @@ public class TitanEntity extends LivingEntity {
             if (victim instanceof LivingEntity living) {
                 living.hurtServer(level, source, damage);
                 living.damageCooldownTime = 0; // a chaingun lands every round
+                if (living.isDeadOrDying()) {
+                    this.radio(pilot, "target_down", 160);
+                }
             } else {
                 victim.hurtServer(level, source, damage);
             }
@@ -1388,7 +1529,7 @@ public class TitanEntity extends LivingEntity {
             this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
                     SoundEvents.IRON_GOLEM_STEP, SoundSource.NEUTRAL, 2.5F * intensity, pitch);
             this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
-                    SoundEvents.ANVIL_LAND, SoundSource.NEUTRAL, 0.12F * intensity, 0.5F + this.random.nextFloat() * 0.05F);
+                    TitanSounds.TITAN_STEP.get(), SoundSource.NEUTRAL, 1.4F * intensity, 0.92F + this.random.nextFloat() * 0.16F);
         } else if (pilotFeedback != null) {
             pilotFeedback.onFootfall(this, intensity);
         }

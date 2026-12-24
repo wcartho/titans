@@ -65,6 +65,7 @@ final class TitanKit {
                     continue;
                 }
                 this.swallow(level, p.position());
+                com.titans.network.TitanAdvancements.grant(pilot, "vortex");
                 p.discard();
             }
         } else if (this.throwing > 0 && pilot != null) {
@@ -160,6 +161,7 @@ final class TitanKit {
             t.setCoreLeft(Arsenal.CORE_TICKS);
             t.refillMagazine();
             t.weaponSound(TitanSounds.CORE.get(), 2.0F, 1.0F);
+            com.titans.network.TitanAdvancements.grant(pilot, "core");
         }
         this.coreQueued = false;
     }

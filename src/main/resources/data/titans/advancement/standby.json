@@ -1,0 +1,22 @@
+{
+  "parent": "titans:root",
+  "display": {
+    "icon": {
+      "id": "titans:titan_beacon"
+    },
+    "title": {
+      "translate": "advancement.titans.standby.title"
+    },
+    "description": {
+      "translate": "advancement.titans.standby.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

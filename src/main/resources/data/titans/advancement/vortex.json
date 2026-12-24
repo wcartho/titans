@@ -1,0 +1,22 @@
+{
+  "parent": "titans:link",
+  "display": {
+    "icon": {
+      "id": "minecraft:ender_pearl"
+    },
+    "title": {
+      "translate": "advancement.titans.vortex.title"
+    },
+    "description": {
+      "translate": "advancement.titans.vortex.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

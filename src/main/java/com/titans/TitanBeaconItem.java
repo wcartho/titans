@@ -32,6 +32,13 @@ public class TitanBeaconItem extends Item {
         if (!(level instanceof ServerLevel server)) {
             return InteractionResult.SUCCESS;
         }
+        long ready = player.getData(TitansMod.READY_AT);
+        if (!player.hasInfiniteMaterials() && ready > server.getGameTime()) {
+            if (player instanceof ServerPlayer sp) {
+                sp.sendSystemMessage(Component.translatable("item.titans.titan_beacon.rebuilding", (ready - server.getGameTime() + 19) / 20), true);
+            }
+            return InteractionResult.FAIL;
+        }
         Vec3 eye = player.getEyePosition();
         BlockHitResult hit = level.clip(new ClipContext(eye, eye.add(player.getLookAngle().scale(RANGE)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         if (hit.getType() == HitResult.Type.MISS) {
@@ -58,6 +65,7 @@ public class TitanBeaconItem extends Item {
         server.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.0F, 1.6F);
         if (player instanceof ServerPlayer sp) {
             sp.sendSystemMessage(Component.translatable("item.titans.titan_beacon.inbound"), true);
+            com.titans.network.TitanAdvancements.grant(sp, "standby");
         }
         player.getCooldowns().addCooldown(player.getItemInHand(hand), player.hasInfiniteMaterials() ? 40 : 2400);
         return InteractionResult.SUCCESS_SERVER;

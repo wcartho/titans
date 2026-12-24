@@ -1,0 +1,22 @@
+{
+  "parent": "titans:link",
+  "display": {
+    "icon": {
+      "id": "minecraft:iron_axe"
+    },
+    "title": {
+      "translate": "advancement.titans.timber.title"
+    },
+    "description": {
+      "translate": "advancement.titans.timber.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

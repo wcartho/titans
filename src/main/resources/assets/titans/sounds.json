@@ -230,5 +230,59 @@
         "attenuation_distance": 48
       }
     ]
+  },
+  "arsenal.sword_block": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/sword_block",
+        "volume": 1.0,
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "arsenal.titanfall_impact": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/titanfall_impact",
+        "volume": 1.3,
+        "attenuation_distance": 128
+      }
+    ]
+  },
+  "arsenal.titan_step": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/titan_step",
+        "volume": 0.9,
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "arsenal.radio_beep": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/radio_beep",
+        "volume": 0.4,
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "arsenal.repair": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/repair",
+        "volume": 0.9,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "arsenal.battery": {
+    "sounds": [
+      {
+        "name": "titans:arsenal/battery",
+        "volume": 1.3,
+        "attenuation_distance": 24
+      }
+    ]
   }
 }

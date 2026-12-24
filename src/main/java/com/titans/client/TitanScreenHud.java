@@ -17,13 +17,27 @@ import net.minecraft.util.Mth;
 import net.neoforged.neoforge.client.event.RegisterHudLayersEvent;
 
 /** The pilot's instruments, in the corners of the screen: hull and heading above, weapons bottom right, other systems bottom left. */
-final class TitanScreenHud {
+public final class TitanScreenHud {
     private static final Identifier LAYER = Identifier.fromNamespaceAndPath(TitansMod.MODID, "pilot_instruments");
     private static final int AMBER = 0xFFD59F53, SIGNAL = 0xFF7EEBD3, WHITE = 0xFFE6F2F4, DIM = 0xFF8FA6AA, ALARM = 0xFFFF7B5C;
     private static final int TRACK = 0xA0102028, RIM = 0xB02A555D;
     private static final int MARGIN = 8, BAR = 96;
 
     private TitanScreenHud() {}
+
+    // ---- BT on the radio: a line at a time, with a chirp
+    private static String radioKey;
+    private static long radioAt;
+
+    /** A line from BT: shown in the top left for a few seconds. */
+    public static void radio(String key) {
+        Minecraft mc = Minecraft.getInstance();
+        mc.execute(() -> {
+            radioKey = key;
+            radioAt = System.nanoTime();
+            mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(com.titans.weapon.TitanSounds.RADIO_BEEP.get()), 1.0F, 1.0F));
+        });
+    }
 
     static void register(RegisterHudLayersEvent event) {
         event.registerAboveAll(LAYER, TitanScreenHud::render);
@@ -59,6 +73,8 @@ final class TitanScreenHud {
         bar(g, MARGIN, MARGIN + 11, BAR + 24, 4, hull, hullColor);
         int heading = Math.floorMod(Math.round(Mth.wrapDegrees(titan.getYRot(pt))) + 180, 360);
         g.text(font, Component.literal(String.format(Locale.ROOT, "HDG %03d°", heading)), MARGIN, MARGIN + 20, WHITE, true);
+        structure(g, font, MARGIN, MARGIN + 34, hull, titan.state() == TitanState.DOOMED, titan.tickCount);
+        radioLine(g, font, MARGIN, MARGIN + 86);
 
         // top right: dash charges
         int max = titan.maxDashCharges();
@@ -98,6 +114,41 @@ final class TitanScreenHud {
         if (exitHeld > 0) {
             bar(g, w / 2 - 40, h - 40, 80, 4, exitHeld, AMBER);
         }
+    }
+
+    /** The Titan as a small schematic: green while it is sound, the limbs going amber and red as the armour goes. */
+    private static void structure(GuiGraphicsExtractor g, Font font, int x, int y, float hull, boolean doomed, int tick) {
+        boolean blink = doomed && (tick / 4) % 2 == 0;
+        int core = blink ? 0xFFFF4B33 : colour(hull, 0.30F, 0.60F);
+        int arms = blink ? 0xFFFF4B33 : colour(hull, 0.22F, 0.45F);
+        int legs = blink ? 0xFFFF4B33 : colour(hull, 0.12F, 0.30F);
+        g.fill(x + 9, y, x + 15, y + 5, core);                 // head
+        g.fill(x + 6, y + 6, x + 18, y + 20, core);            // torso
+        g.fill(x + 1, y + 6, x + 5, y + 19, arms);             // arms
+        g.fill(x + 19, y + 6, x + 23, y + 19, arms);
+        g.fill(x + 7, y + 21, x + 11, y + 36, legs);           // legs
+        g.fill(x + 13, y + 21, x + 17, y + 36, legs);
+        g.text(font, Component.translatable("hud.titans.structure"), x + 28, y + 2, DIM, true);
+        g.text(font, Component.literal(hull < 0.12F ? "!!" : hull < 0.30F ? "CRITICAL" : hull < 0.60F ? "DAMAGED" : "SOUND"), x + 28, y + 14,
+                blink || hull < 0.30F ? 0xFFFF7B5C : hull < 0.60F ? AMBER : SIGNAL, true);
+    }
+
+    private static int colour(float hull, float red, float amber) {
+        return hull < red ? 0xFFFF4B33 : hull < amber ? 0xFFFFB66D : 0xFF83DED2;
+    }
+
+    /** What BT last said, fading after a few seconds. */
+    private static void radioLine(GuiGraphicsExtractor g, Font font, int x, int y) {
+        if (radioKey == null) {
+            return;
+        }
+        float seconds = (System.nanoTime() - radioAt) / 1.0E9F;
+        if (seconds > 6.0F) {
+            radioKey = null;
+            return;
+        }
+        int alpha = Math.round(255 * Math.clamp(6.0F - seconds, 0.0F, 1.0F));
+        g.text(font, Component.translatable("radio.titans." + radioKey), x, y, (alpha << 24) | 0x7EEBD3, true);
     }
 
     private static void ammo(GuiGraphicsExtractor g, int right, int y, TitanEntity titan, float pt) {

@@ -21,6 +21,9 @@ import net.minecraft.world.phys.Vec3;
  * is off or the pilot may not build there.
  */
 final class Wreckage {
+    /** Furniture and fittings a Titan leaves alone: beds, doors and the like, whoever built them (data/titans/tags/block/titan_proof.json). */
+    static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> PROOF = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK,
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("titans", "titan_proof"));
     private static final float SWORD_HARDNESS = 3.5F;
     private static final float GUN_HARDNESS = 2.5F;
     private static final int MOST_PER_CUT = 48;
@@ -42,15 +45,24 @@ final class Wreckage {
     }
 
     private static boolean soft(ServerLevel level, BlockPos pos, BlockState state, float most) {
-        if (state.isAir() || !state.getFluidState().isEmpty() || state.hasBlockEntity()) {
+        if (state.isAir() || !state.getFluidState().isEmpty() || state.hasBlockEntity() || state.is(PROOF)) {
             return false;
         }
         float hardness = state.getDestroySpeed(level, pos);
         return hardness >= 0 && hardness <= most;
     }
 
+    /** Anything inside a generated structure (a village, an outpost, a temple) is left alone when so configured. */
+    private static boolean sheltered(ServerLevel level, BlockPos pos) {
+        if (!TitanEntity.cfg(TitanConfig.PROTECT_STRUCTURES)) {
+            return false;
+        }
+        net.minecraft.world.level.levelgen.structure.StructureStart start = level.structureManager().getStructureWithPieceAt(pos, holder -> true);
+        return start != null && !start.getPieces().isEmpty();
+    }
+
     private boolean allowed(ServerLevel level, @Nullable ServerPlayer pilot, BlockPos pos) {
-        return pilot == null || level.mayInteract(pilot, pos);
+        return !sheltered(level, pos) && (pilot == null || level.mayInteract(pilot, pos));
     }
 
     /** One cut of the sword: everything soft in front within reach goes, nearest first; logs topple as trees. */
@@ -94,6 +106,9 @@ final class Wreckage {
             level.destroyBlock(pos, state.getDestroySpeed(level, pos) > 0.8F || level.getRandom().nextInt(3) == 0, this.titan);
             broken++;
         }
+        if (pilot != null && (broken > 0 || felled > 0)) {
+            com.titans.network.TitanAdvancements.grant(pilot, felled > 0 ? "timber" : "wrecking");
+        }
     }
 
     /** A round strikes a block: it cracks a little more, and goes when it has taken all it can. */
@@ -113,6 +128,9 @@ final class Wreckage {
             this.wear.remove(pos);
             level.destroyBlockProgress(this.titan.getId(), pos, -1);
             level.destroyBlock(pos, false, this.titan);
+            if (pilot != null) {
+                com.titans.network.TitanAdvancements.grant(pilot, "wrecking");
+            }
             return;
         }
         this.wear.put(pos.immutable(), new Wear(taken, now));
@@ -133,6 +151,9 @@ final class Wreckage {
                     continue;
                 }
                 // the crater is a ring: the Titan's own footprint stays where it stands, the ground falls away toward the rim
+                if (sheltered(level, centre.offset(dx, 0, dz)) || sheltered(level, centre.offset(dx, 3, dz)) || sheltered(level, centre.offset(dx, -1, dz))) {
+                    continue;
+                }
                 int deep = d < 2.8 ? 0 : (int) Math.round(2.0 * (1 - (d - 2.8) / Math.max(0.5, radius - 2.8)));
                 for (int dy = -deep; dy <= 9; dy++) {
                     BlockPos pos = centre.offset(dx, dy, dz);
@@ -159,7 +180,7 @@ final class Wreckage {
         int broken = 0;
         for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(foot.x - 1.1, foot.y + 0.05, foot.z - 1.1), BlockPos.containing(foot.x + 1.1, foot.y + 0.9, foot.z + 1.1))) {
             BlockState state = level.getBlockState(pos);
-            if (broken < 10 && !state.isAir() && state.getDestroySpeed(level, pos) == 0 && state.getFluidState().isEmpty() && !state.hasBlockEntity()) {
+            if (broken < 10 && !state.isAir() && !sheltered(level, pos) && state.getDestroySpeed(level, pos) == 0 && state.getFluidState().isEmpty() && !state.hasBlockEntity()) {
                 level.destroyBlock(pos, false, this.titan);
                 broken++;
             }

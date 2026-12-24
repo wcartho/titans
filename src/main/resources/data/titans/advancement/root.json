@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "id": "titans:titan_beacon"
+    },
+    "title": {
+      "translate": "advancement.titans.root.title"
+    },
+    "description": {
+      "translate": "advancement.titans.root.description"
+    },
+    "background": "minecraft:gui/advancements/backgrounds/stone",
+    "show_toast": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "auto": {
+      "trigger": "minecraft:tick"
+    }
+  }
+}

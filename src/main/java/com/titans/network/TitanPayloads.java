@@ -96,6 +96,18 @@ public final class TitanPayloads {
         }
     }
 
+    /** Server -> pilot: a line over the radio, by its key in the language file. */
+    public record Radio(String key) implements CustomPacketPayload {
+        public static final Type<Radio> TYPE = new Type<>(Identifier.fromNamespaceAndPath(TitansMod.MODID, "radio"));
+        public static final StreamCodec<FriendlyByteBuf, Radio> CODEC =
+                StreamCodec.of((buf, msg) -> buf.writeUtf(msg.key, 40), buf -> new Radio(buf.readUtf(40)));
+
+        @Override
+        public Type<Radio> type() {
+            return TYPE;
+        }
+    }
+
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar r = event.registrar("1");
         r.playToServer(Disembark.TYPE, Disembark.CODEC, TitanPayloads::handleDisembark);
@@ -104,6 +116,7 @@ public final class TitanPayloads {
         r.playToServer(Reload.TYPE, Reload.CODEC, TitanPayloads::handleReload);
         r.playToServer(Special.TYPE, Special.CODEC, TitanPayloads::handleSpecial);
         r.playToClient(ShotFx.TYPE, ShotFx.CODEC, com.titans.client.TitanShots::onShot);
+        r.playToClient(Radio.TYPE, Radio.CODEC, (msg, ctx) -> com.titans.client.TitanScreenHud.radio(msg.key()));
     }
 
     private static void handleDisembark(Disembark msg, IPayloadContext ctx) {
@@ -131,6 +144,25 @@ public final class TitanPayloads {
     }
 
     private static void handleSpecial(Special msg, IPayloadContext ctx) {
+        if (msg.which() == 9 && ctx.player() instanceof ServerPlayer caller) {
+            // the next order for the Titan being driven, or for the nearest one of ours
+            if (caller.getVehicle() instanceof TitanEntity driven) {
+                driven.cycleOrders(caller);
+                return;
+            }
+            TitanEntity nearest = null;
+            for (TitanEntity t : caller.level().getEntitiesOfClass(TitanEntity.class, caller.getBoundingBox().inflate(96), t -> t.isAlive() && t.isOwnedBy(caller))) {
+                if (nearest == null || t.distanceToSqr(caller) < nearest.distanceToSqr(caller)) {
+                    nearest = t;
+                }
+            }
+            if (nearest != null) {
+                nearest.cycleOrders(caller);
+            } else {
+                caller.sendSystemMessage(Component.translatable("hud.titans.no_titan"), true);
+            }
+            return;
+        }
         if (ctx.player() instanceof ServerPlayer player && player.getVehicle() instanceof TitanEntity titan) {
             if (msg.which() == 0) {
                 titan.pilotSalvoQueued = true;

@@ -3,6 +3,7 @@ package com.titans.client;
 import com.mojang.logging.LogUtils;
 import com.titans.entity.TitanEntity;
 import net.minecraft.client.CameraType;
+import net.minecraft.core.BlockPos;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.util.Mth;
@@ -106,6 +107,10 @@ final class TitansAutotest {
             }
             if (LABEL.contains("gait")) {
                 gait(mc, dt);
+                return;
+            }
+            if (LABEL.contains("terrain")) {
+                terrain(mc, dt);
                 return;
             }
             if (LABEL.contains("sworn")) {
@@ -323,6 +328,55 @@ final class TitansAutotest {
     }
 
     /** Vortex against arrows, smoke, then the burst core. "x" in the label films from outside. */
+    private static int solid(Minecraft mc, BlockPos from, BlockPos to) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(from, to)) {
+            if (!mc.level.getBlockState(p).isAir()) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** The sword against a village (protected) and a plain wooden hut (not): what is left of each. */
+    private static void terrain(Minecraft mc, int dt) {
+        var c = mc.player.connection;
+        double yaw = Math.toRadians(titan.getYRot());
+        Vec3 forward = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
+        BlockPos village = BlockPos.containing(titan.position().add(forward.scale(11)));
+        BlockPos hut = BlockPos.containing(titan.position().add(forward.scale(5)));
+        if (dt == 20) {
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            c.sendCommand(String.format("place structure minecraft:village_plains %d %d %d", village.getX(), village.getY(), village.getZ()));
+        }
+        if (dt == 40) {
+            c.sendCommand(String.format("fill %d %d %d %d %d %d oak_planks", hut.getX() - 1, hut.getY(), hut.getZ() - 1, hut.getX() + 1, hut.getY() + 2, hut.getZ() + 1));
+        }
+        BlockPos a = village.offset(-12, -1, -12), b = village.offset(12, 10, 12);
+        BlockPos ha = hut.offset(-2, 0, -2), hb = hut.offset(2, 3, 2);
+        if (dt == 90) {
+            LOG.info("[titans-autotest] BEFORE village blocks={} hut blocks={}", solid(mc, a, b), solid(mc, ha, hb));
+            shot(mc, "before");
+            ClientPacketDistributor.sendToServer(new TitanPayloads.Special((byte) 7));
+        }
+        for (int start : new int[] {110, 132, 154}) {
+            if (dt == start) {
+                ClientPacketDistributor.sendToServer(new TitanPayloads.Trigger(true));
+            }
+            if (dt == start + 2) {
+                ClientPacketDistributor.sendToServer(new TitanPayloads.Trigger(false));
+            }
+        }
+        if (dt == 190) {
+            LOG.info("[titans-autotest] AFTER village blocks={} hut blocks={}", solid(mc, a, b), solid(mc, ha, hb));
+            shot(mc, "after");
+        }
+        if (dt == 196) {
+            LOG.info("[titans-autotest] done");
+            mc.stop();
+        }
+    }
+
     /** Sword mode: draw with 2, three cuts with the mouse, a block with the right button, sheathe with 1. x films from outside. */
     private static void sworn(Minecraft mc, int dt) {
         var c = mc.player.connection;

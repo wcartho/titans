@@ -225,3 +225,12 @@ Not checked: sounds by ear, real multiplayer, shader packs switched on, the inst
 - A cut starts from, and ends on, the side the sword was last on (`SwordMove.REST*`, `RESTP`), not the middle; after 1.1 s idle (or a block) it drifts back to the guard (`TitanGunFx.sideRest`, `startRest`).
 - The cockpit cut is tuned against what the pilot's screen shows (`RigPreview cutCost`, `screencheck`): off screen on one side, across with the tip ahead, off screen on the other side. The torso twist no longer shifts the cockpit yaw (it does not turn there).
 - Tuning is parallel and memory-capped: `par.sh` runs one tuner per table and seed with -Xmx700m; keep to six at a time.
+
+## 0.2.0 (finishing pass)
+- Sounds: six new synthesised sounds (`tools/gen_sounds.py`): sword block, Titanfall impact, Titan footstep, radio chirp, repair, battery; levels of all sounds checked (no clipping, means -8..-18 dB).
+- Destruction: structures (villages etc.) and beds/doors/etc. (`titans:titan_proof` tag) are protected; verified in game: a plain wooden hut in the sword's arc is cut down, the village next to it is untouched (342 -> 315 blocks, the 27 lost are the hut).
+- Progression: Titan Battery, Titan Plating, XO-16 Drum (recipes, icons from `tools/gen_items.py`), 12 advancements (impossible-criterion, awarded from code: `TitanAdvancements.grant`), `rebuildSeconds` wait after losing a Titan (`READY_AT` attachment), `requireAmmo` drums option.
+- Behaviour: Z cycles an empty Titan's orders follow / hold / hunt (`TitanLife.Order`).
+- Cockpit: BT radio lines with a chirp (`TitanPayloads.Radio`, `TitanScreenHud.radio`), a structure schematic that goes amber/red with the damage.
+- Checked: dedicated server starts with the mod ("Done"), a client with Sodium + Iris + Lithium runs the whole sword scene. Not checked: a second real player, an actual shader pack (none installed; needs a download), listening to the sounds.
+- Tests: 15 game tests; `TitanEntity.pin(...)` pins config values in tests (the config is not loaded there); the test mock player always reports `isCreative()`, so the code uses `hasInfiniteMaterials()`.

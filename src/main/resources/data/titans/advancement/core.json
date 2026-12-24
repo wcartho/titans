@@ -1,0 +1,22 @@
+{
+  "parent": "titans:vortex",
+  "display": {
+    "icon": {
+      "id": "minecraft:blaze_powder"
+    },
+    "title": {
+      "translate": "advancement.titans.core.title"
+    },
+    "description": {
+      "translate": "advancement.titans.core.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

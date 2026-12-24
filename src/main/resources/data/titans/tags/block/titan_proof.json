@@ -1,0 +1,15 @@
+{
+  "values": [
+    "#minecraft:beds",
+    "#minecraft:doors",
+    "#minecraft:trapdoors",
+    "#minecraft:fence_gates",
+    "#minecraft:all_signs",
+    "#minecraft:banners",
+    "minecraft:bookshelf",
+    "minecraft:crafting_table",
+    "minecraft:lectern",
+    "minecraft:bell",
+    "minecraft:flower_pot"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "parent": "titans:standby",
+  "display": {
+    "icon": {
+      "id": "minecraft:iron_block"
+    },
+    "title": {
+      "translate": "advancement.titans.repair.title"
+    },
+    "description": {
+      "translate": "advancement.titans.repair.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

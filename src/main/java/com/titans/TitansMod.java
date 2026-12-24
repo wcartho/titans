@@ -43,9 +43,24 @@ public class TitansMod {
     public static final net.neoforged.neoforge.registries.DeferredItem<TitanBeaconItem> BEACON = ITEMS.registerItem("titan_beacon", TitanBeaconItem::new,
             p -> p.stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC));
 
+    /** What the pilot can feed the Titan: a battery refits its systems, plating mends its armour, a drum reloads the XO-16. */
+    public static final net.neoforged.neoforge.registries.DeferredItem<net.minecraft.world.item.Item> BATTERY = ITEMS.registerSimpleItem("titan_battery",
+            p -> p.stacksTo(4).rarity(net.minecraft.world.item.Rarity.UNCOMMON));
+    public static final net.neoforged.neoforge.registries.DeferredItem<net.minecraft.world.item.Item> PLATING = ITEMS.registerSimpleItem("titan_plating",
+            p -> p.stacksTo(16));
+    public static final net.neoforged.neoforge.registries.DeferredItem<net.minecraft.world.item.Item> DRUM = ITEMS.registerSimpleItem("xo16_drum",
+            p -> p.stacksTo(16));
+
+    public static final net.neoforged.neoforge.registries.DeferredRegister<net.neoforged.neoforge.attachment.AttachmentType<?>> ATTACHMENTS =
+            net.neoforged.neoforge.registries.DeferredRegister.create(net.neoforged.neoforge.registries.NeoForgeRegistries.ATTACHMENT_TYPES, MODID);
+    /** The game time at which a player's next Titan is ready to be called. */
+    public static final java.util.function.Supplier<net.neoforged.neoforge.attachment.AttachmentType<Long>> READY_AT = ATTACHMENTS.register("titan_ready_at",
+            () -> net.neoforged.neoforge.attachment.AttachmentType.builder(() -> 0L).serialize(com.mojang.serialization.Codec.LONG.fieldOf("t")).copyOnDeath().build());
+
     public TitansMod(IEventBus modBus, ModContainer container) {
         ENTITIES.register(modBus);
         ITEMS.register(modBus);
+        ATTACHMENTS.register(modBus);
         modBus.addListener(TitansMod::onCreativeTab);
         com.titans.weapon.TitanSounds.SOUNDS.register(modBus);
         modBus.addListener(TitansMod::onAttributes);
@@ -60,6 +75,9 @@ public class TitansMod {
     private static void onCreativeTab(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == net.minecraft.world.item.CreativeModeTabs.COMBAT || event.getTabKey() == net.minecraft.world.item.CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(BEACON.get());
+            event.accept(BATTERY.get());
+            event.accept(PLATING.get());
+            event.accept(DRUM.get());
         }
     }
 

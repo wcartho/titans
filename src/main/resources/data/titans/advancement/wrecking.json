@@ -1,0 +1,22 @@
+{
+  "parent": "titans:timber",
+  "display": {
+    "icon": {
+      "id": "minecraft:tnt"
+    },
+    "title": {
+      "translate": "advancement.titans.wrecking.title"
+    },
+    "description": {
+      "translate": "advancement.titans.wrecking.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}
