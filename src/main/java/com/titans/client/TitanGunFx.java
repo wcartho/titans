@@ -73,6 +73,11 @@ public final class TitanGunFx {
     private float lastParry = -1;
     /** 0..1 how far the blade is out in the hand, and how far it is raised to block. */
     public float blade, guard;
+    /** How far the sword is still held out on the side of its last cut (1 just after it, 0 back in the middle), and what it was when the present cut began. */
+    public float sideRest, startRest;
+    private float restHold;
+    /** Seconds the sword stays on its side after a cut, and how long it then takes to come back. */
+    private static final float REST_HOLD = 1.1F, REST_RETURN = 0.9F;
     /** Down on a knee, power gone, attention on someone: smoothed for the rig. */
     public float kneel, collapse, lookYaw, lookPitch;
     /** The hull knocked by a hit, degrees. */
@@ -258,6 +263,22 @@ public final class TitanGunFx {
         boolean heavy = titan.bladeOut();
         this.blade += ((heavy ? 1 : 0) - this.blade) * (1 - (float) Math.exp(-dt * (heavy ? 9 : 7)));
         this.guard += ((titan.blocking() ? 1 : 0) - this.guard) * (1 - (float) Math.exp(-dt * (titan.blocking() ? 16 : 9)));
+        if (!heavy) {
+            this.sideRest = this.startRest = 0;
+        } else if (strokeBefore < 0 && this.strokeClock >= 0) {
+            this.startRest = this.sideRest;
+        } else if (strokeBefore >= 0 && this.strokeClock < 0) {
+            this.sideRest = 1;
+            this.restHold = 0;
+        } else if (this.strokeClock < 0) {
+            // left alone for a moment, or put up to block, the sword comes back to the middle
+            this.restHold += dt;
+            if (this.guard > 0.25F) {
+                this.sideRest -= this.sideRest * (1 - (float) Math.exp(-dt * 9));
+            } else if (this.restHold > REST_HOLD) {
+                this.sideRest = Math.max(0, this.sideRest - dt / REST_RETURN);
+            }
+        }
         if (mine && !heavy && crossed(strokeBefore, this.strokeClock, SwordMove.GRAB)) {
             TitanCamera.INSTANCE.onReloadBeat(0.5F);
         }

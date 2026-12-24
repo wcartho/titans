@@ -58,6 +58,8 @@ final class TitanRig {
         /** Seconds since the raised blade took a blow (-1 for none), and which side it came from, +1 left, -1 right. */
         float parry = -1;
         int parrySide;
+        /** How far the sword is still resting on the side of its last cut: now, and when the present cut began. */
+        float sideRest, startRest;
         /** 0..1: the missile pod raised over the shoulder, and its tubes open. */
         float podRaised, podOpen;
         /** 0..1: down on one knee; 0..1: power gone, folding to the ground. */
@@ -277,7 +279,7 @@ final class TitanRig {
         this.body(in);
         this.hatch(in);
         this.pod(in);
-        this.swordMatrix.set(this.torso()).mul(SwordMove.at(in.swordSeconds, in.external < 0.01F, in.blade, in.guard, in.bladeKind, in.age, in.parry, in.parrySide));
+        this.swordMatrix.set(this.torso()).mul(SwordMove.at(in.swordSeconds, in.external < 0.01F, in.blade, in.guard, in.bladeKind, in.age, in.parry, in.parrySide, in.startRest, in.sideRest));
         if (in.hasGun) {
             this.holdGun(in, reloadHand);
         }
@@ -654,8 +656,7 @@ final class TitanRig {
         Quaternionf rightTurn = new Quaternionf(gunTurn).mul(RIGHT_HAND);
         float onHilt = Math.max(SwordMove.hand(in.swordSeconds), ease(in.blade));
         float swap = SwordMove.swap(in.swordSeconds, in.bladeKind);
-        // in sword mode the sword is turned half a turn about its length (SwordMove.at), and the grips turn back with it
-        float flip = ease(in.blade);
+        float flip = 0;
         Vector3f rightForearm = torso.transformDirection(new Vector3f(0.30F, 0.42F, 0.86F));
         Vector3f rightUpper = torso.transformDirection(new Vector3f(0.05F, -0.35F, 0.94F));
         Vector3f rightPole = torso.transformPosition(new Vector3f(-2.9F, 3.6F, -2.4F));
@@ -851,8 +852,8 @@ final class TitanRig {
     static Quaternionf hiltLeft(float flip) { return rolled(HILT_LEFT0, rollLeft - 180 * flip); }
 
     /** Sword mode, for the preview tools. */
-    static Vector3f hiltHandAt(float swap) { return hiltHandAt(swap, 1); }
-    static Vector3f hiltLeftAt(float swap) { return hiltLeftAt(swap, 1); }
+    static Vector3f hiltHandAt(float swap) { return hiltHandAt(swap, 0); }
+    static Vector3f hiltLeftAt(float swap) { return hiltLeftAt(swap, 0); }
 
     static Vector3f hiltHandAt() { return rolled(HILT_HAND_AT0, rollRight); }
     static Quaternionf hiltHand() { return rolled(HILT_HAND0, rollRight); }

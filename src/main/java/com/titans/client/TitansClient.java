@@ -66,6 +66,7 @@ public class TitansClient {
     public TitansClient(IEventBus modBus) {
         RENDERERS.register(modBus);
         modBus.addListener(TitansClient::onLayers);
+        modBus.addListener(TitanScreenHud::register);
         modBus.addListener(TitansClient::onKeys);
 
         NeoForge.EVENT_BUS.addListener(TitansClient::onClientTick);
@@ -130,8 +131,6 @@ public class TitansClient {
 
         if (!hadControl) {
             hadControl = true;
-            mc.gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.translatable("hud.titans.ways_out",
-                    DISEMBARK.getTranslatedKeyMessage(), mc.options.keyShift.getTranslatedKeyMessage(), DISEMBARK.getTranslatedKeyMessage()), false);
         }
         titan.pilotSprint = mc.options.keySprint.isDown();
 

@@ -243,12 +243,7 @@ public final class TitanCockpit {
             frame.mulPose(SPINE_RELATIVE);
             submits.submitCustomGeometry(frame, DISPLAY, TitanCockpit::drawBezel);
         }
-        if (!Minecraft.getInstance().gui.hud.isHidden()) {
-            // Plane-local axes: x to the pilot's right, y up, -z away from the pilot (model +Z is forward, +X is left).
-            stack.translate(0, HUD_Y, HUD_Z);
-            stack.scale(-1, 1, -1);
-            drawInstruments(submits, stack, titan, access, progress, pt);
-        }
+        // The instruments are in the corners of the screen (TitanScreenHud), not on the cabin glass.
         // A dusty, sun-bleached wash over everything the pilot sees (view space, in front of the whole scene).
         submits.submitCustomGeometry(new PoseStack(), FILTER, (pose, buffer) -> {
             for (float[] c : new float[][] {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}) {

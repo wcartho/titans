@@ -218,3 +218,10 @@ Not checked: sounds by ear, real multiplayer, shader packs switched on, the inst
 - Cockpit cuts are their own tables (TABLES[1], [3]): the hands start well off right and finish well off left, the blade stays raised through the pass so its broad face sweeps across the view.
 - Missiles and reactor explosions break blocks by default (`missilesBreakBlocks` now true). Titanfall blasts a ring crater and clears soft blocks (`Wreckage.slam`); footsteps crush plants (`Wreckage.crush`); config `titanfallBreaksBlocks`.
 - `spawn_settle` flakes about one run in four (titan health 490-494 of 500, most likely an explosion from a neighbouring test structure); it prints the last damage source now.
+
+## Sword pass 7 (rebuilt: screen-space cockpit cut, side rest, HUD in the corners)
+- HUD: the instruments are a screen overlay in the corners (`TitanScreenHud`, hull/heading/dash on top, weapons bottom right, other systems bottom left); the cabin hologram and the exit/eject reminders are gone (the reactor-critical eject prompt stays).
+- The model is drawn with its Z mirrored: the straight thin cutting edge is on +Z of the sword and the serrated back on -Z. All keys give the direction the edge must face as +Z (`RigPreview meshside` shows it; the earlier "half turn" fix was wrong and is removed).
+- A cut starts from, and ends on, the side the sword was last on (`SwordMove.REST*`, `RESTP`), not the middle; after 1.1 s idle (or a block) it drifts back to the guard (`TitanGunFx.sideRest`, `startRest`).
+- The cockpit cut is tuned against what the pilot's screen shows (`RigPreview cutCost`, `screencheck`): off screen on one side, across with the tip ahead, off screen on the other side. The torso twist no longer shifts the cockpit yaw (it does not turn there).
+- Tuning is parallel and memory-capped: `par.sh` runs one tuner per table and seed with -Xmx700m; keep to six at a time.
