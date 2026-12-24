@@ -46,4 +46,4 @@ The jar is `build/libs/titans-0.1.0.jar`. `./gradlew runGameTestServer -PnoOptMo
 
 ## Rights
 
-All rights reserved. This is a private fan project for the family: it contains models, textures and designs derived from Titanfall (Respawn Entertainment / Electronic Arts). It is not for redistribution or for sale.
+All rights reserved. This is a non-commercial fan project: it contains models, textures and designs derived from Titanfall (Respawn Entertainment / Electronic Arts). It is free, not for sale, and not affiliated with or endorsed by Respawn or EA.
