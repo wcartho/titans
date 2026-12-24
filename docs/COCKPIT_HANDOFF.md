@@ -4,7 +4,7 @@ Project checkout is `~/Projects/titans`. This is the Minecraft 26.4 / NeoForge m
 
 ## Design and controls
 
-- The reference is `/home/wcartho/Pictures/titanfall-pilot-riding-enemy-titan.webp`. The forward image is wide and continuous in normal operation. The visible seams are thin, dark, and off-center. They slope inward lower in the view, with mounts along the frame. The split between the two center displays is visible while their signals are acquiring.
+- The reference is a screenshot of a Titanfall pilot riding an enemy Titan (not included in this repository). The forward image is wide and continuous in normal operation. The visible seams are thin, dark, and off-center. They slope inward lower in the view, with mounts along the frame. The split between the two center displays is visible while their signals are acquiring.
 - Hull integrity is projected high in the center of the forward display. Heading is high left, the exit prompt is low left, and dash charges are low right of center. The lower right remains available for weapon information. The physical dash carries controls and trim from the supplied cockpit albedo.
 - Right-click boards the Titan. The physical hatch swings on its hinge. Four display panels then acquire the outside image from the center outward. Space dashes once the system is ready. Stop and hold V for a safe exit.
 - Aim pitch is shared with the exterior torso. The local camera sees the cabin from that pose with seat recoil and relative look travel. Footfalls and dash still use spring impulses. Client velocity changes drive longitudinal and lateral mount response, including braking. The cable bends respond to the same motion.
